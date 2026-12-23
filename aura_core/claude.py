@@ -30,11 +30,11 @@ AUTH_CACHE_SECONDS = 600
 # Không có Fable và biến thể [1m]: với gói Pro chúng tính vào usage credits, và ở chế độ -p
 # Claude Code tính tiền mà không hỏi.
 MODELS = {
-    "claude-opus-5-6": "mạnh nhất, tốn hạn mức nhất", "claude-opus-5-5": "", "claude-opus-5": "",
+    "claude-opus-5-6": "Mạnh nhất, cho việc khó", "claude-opus-5-5": "", "claude-opus-5": "",
     "claude-opus-4-8": "", "claude-opus-4-7": "", "claude-opus-4-6": "",
-    "claude-sonnet-5-6": "cân bằng, mặc định", "claude-sonnet-5-5": "", "claude-sonnet-5": "",
-    "claude-sonnet-4-6": "sắp ngừng với gói Pro",
-    "claude-haiku-5-5": "nhanh, nhẹ hạn mức nhất", "claude-haiku-4-5": "",
+    "claude-sonnet-5-6": "Cân bằng, hợp dùng hằng ngày", "claude-sonnet-5-5": "", "claude-sonnet-5": "",
+    "claude-sonnet-4-6": "Sắp ngừng với gói Pro",
+    "claude-haiku-5-5": "Nhanh nhất, nhẹ hạn mức nhất", "claude-haiku-4-5": "",
 }
 
 
