@@ -1,5 +1,6 @@
 """App trên Mac: trang chat chỉ mở trên chính máy này (127.0.0.1)."""
 import json
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -53,10 +54,11 @@ def make_server(app, port):
                              for t in task_module.load_tasks()]
                 except task_module.TaskConfigError:
                     tasks = []
+                app.web_seen = time.time()
                 # Đọc trạng thái bận trước tin nhắn để không báo xong khi câu trả lời chưa kịp hiện.
                 busy = app.pending[conversation] > 0 if conversation else bool(app.running)
                 return self._send(200, {"messages": app.store.messages_after(after, conversation), "tasks": tasks,
-                                        "busy": busy, "status": app.status_text()})
+                                        "busy": busy, "status": app.status_text(), "usage": app.usage()})
             self._send(404, {"error": "not found"})
 
         def do_POST(self):

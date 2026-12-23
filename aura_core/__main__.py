@@ -63,7 +63,7 @@ def doctor(_=None):
     blocked = [Path.home() / d for d in ("Desktop", "Documents", "Downloads")]
     line(not any(b in ROOT.parents for b in blocked),
          f"Vị trí thư mục: {ROOT}. macOS chặn tiến trình nền đọc Desktop, Documents và Downloads.")
-    print("Nhớ tắt usage credits tại https://claude.ai/settings/usage. Aura không tự kiểm tra trước được mục này.")
+    print("Nhớ tắt usage credits tại https://claude.ai/settings/usage. Aura cảnh báo trong app và /trangthai nếu mục này đang bật.")
     return 0 if ok else 1
 
 

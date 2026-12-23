@@ -115,11 +115,70 @@ def _reset_text(epoch):
     return datetime.fromtimestamp(float(epoch)).strftime("%H:%M ngày %d/%m") if epoch else None
 
 
+def limit_label(row):
+    if row.get("kind") == "session":
+        return "Phiên 5 giờ"
+    if row.get("kind") == "weekly_all":
+        return "Tuần"
+    scope = row.get("scope") or {}
+    name = (scope.get("model") or scope.get("surface") or {}).get("display_name") or row.get("kind") or "khác"
+    return f"Tuần, {name}" if row.get("group") == "weekly" else str(name)
+
+
+def model_name(model):
+    """claude-sonnet-5-6 thành "Sonnet 5.6"; tên lạ thì giữ nguyên."""
+    match = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[.*\])?", model or "")
+    if not match:
+        return (model or "").capitalize()
+    return match[1].capitalize() + " " + ".".join(n for n in match.groups()[1:] if n)
+
+
 class ClaudeRunner:
     def __init__(self, store, config):
         self.store = store
         self.config = config
         self.auth_checked = 0.0
+
+    def fetch_usage(self, timeout=45):
+        """Đọc hạn mức gói bằng lệnh cục bộ /usage: không gọi model nên không tốn hạn mức.
+
+        Tài liệu ghi usage_report còn là thử nghiệm, nên thiếu trường nào thì bỏ qua trường đó.
+        """
+        claude_bin = find_claude()
+        self._check_auth(claude_bin)
+        command = build_command(claude_bin, self.config, []) + ["--no-session-persistence"]
+        try:
+            done = subprocess.run(command, input="/usage", env=clean_env(claude_bin), cwd=str(ROOT), timeout=timeout,
+                                  capture_output=True, encoding="utf-8", errors="replace")
+        except (subprocess.TimeoutExpired, OSError) as e:
+            raise ClaudeError(f"Chưa đọc được hạn mức ({type(e).__name__}).")
+        report = None
+        for line in done.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                self._note_model(event)
+                report = event.get("usage_report") or report
+        rates = (report or {}).get("rate_limits") or {}
+        if not isinstance(rates.get("limits"), list):
+            raise ClaudeError("Claude Code không trả về hạn mức của gói.")
+        limits = [{"label": limit_label(row), "percent": row["percent"], "resets_at": row.get("resets_at"),
+                   "severity": row.get("severity")} for row in rates["limits"]
+                  if isinstance(row, dict) and isinstance(row.get("percent"), (int, float))]
+        self.store.set("usage", json.dumps({"ts": time.time(), "limits": limits}, ensure_ascii=False))
+        credits = rates.get("extra_usage") or {}
+        self.store.set("usage_credits_warning", "1" if credits.get("is_enabled") else None)
+
+    def _note_model(self, event):
+        if event.get("type") == "system" and event.get("subtype") == "init" and event.get("model"):
+            self.store.set("model", event["model"])
+
+    def _check_auth(self, claude_bin):
+        if time.time() - self.auth_checked > AUTH_CACHE_SECONDS:
+            check_subscription(auth_status(claude_bin))
+            self.auth_checked = time.time()
 
     def _check_limits(self, kind):
         paused = float(self.store.get("claude_paused_until", 0))
@@ -139,15 +198,14 @@ class ClaudeRunner:
             fcntl.flock(lock, fcntl.LOCK_EX)
             self._check_limits(kind)
             claude_bin = find_claude()
-            if time.time() - self.auth_checked > AUTH_CACHE_SECONDS:
-                check_subscription(auth_status(claude_bin))
-                self.auth_checked = time.time()
+            self._check_auth(claude_bin)
             command = build_command(claude_bin, self.config,
                                     self.config["chat_tools"] if tools is None else tools,
                                     resume, model, max_turns, json_schema)
             started, status = time.time(), "error"
             try:
-                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"])
+                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"],
+                                       note_model=model is None)
                 status = "ok"
                 return result
             except LimitError:
@@ -160,7 +218,7 @@ class ClaudeRunner:
             finally:
                 self.store.log_run(kind, status, time.time() - started)
 
-    def _execute(self, command, claude_bin, prompt, timeout):
+    def _execute(self, command, claude_bin, prompt, timeout, note_model=True):
         process = subprocess.Popen(command, env=clean_env(claude_bin), cwd=str(ROOT), text=True,
                                    encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -196,6 +254,8 @@ class ClaudeRunner:
                 kind = event.get("type")
                 if kind == "system" and event.get("subtype") == "init":
                     init_seen = True
+                    if note_model:
+                        self._note_model(event)
                     session = event.get("session_id")
                     if event.get("apiKeySource") != "none":
                         raise BillingGuardError("Đã dừng để tránh tính phí API: Claude Code báo đang dùng API key "

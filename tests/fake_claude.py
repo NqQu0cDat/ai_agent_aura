@@ -24,7 +24,17 @@ prompt = sys.stdin.read()
 if mode == "stale" and "--resume" in sys.argv:
     print("No conversation found with session ID: x", file=sys.stderr)
     sys.exit(1)
-out(type="system", subtype="init", session_id="s1", apiKeySource="ANTHROPIC_API_KEY" if mode == "initkey" else "none")
+out(type="system", subtype="init", session_id="s1", model="claude-sonnet-5-6", apiKeySource="ANTHROPIC_API_KEY" if mode == "initkey" else "none")
+if prompt == "/usage":
+    limits = [{"kind": "session", "group": "session", "percent": 23, "resets_at": "2099-12-23T14:00:00Z",
+               "severity": "normal", "is_active": True},
+              {"kind": "weekly_all", "group": "weekly", "percent": 84.4, "resets_at": "2099-12-26T01:00:00.123456+00:00",
+               "severity": "warning", "is_active": False}]
+    report = {"rate_limits": None if mode == "nousage" else
+              {"limits": limits, "extra_usage": {"is_enabled": mode == "credits"}}}
+    out(type="assistant", message={"content": []}, usage_report=report)
+    out(type="result", subtype="success", is_error=False, result="")
+    sys.exit()
 if mode == "initkey":
     time.sleep(3)
     (here / "leaked").write_text("đã chạy tiếp")

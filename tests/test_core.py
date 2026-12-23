@@ -174,6 +174,25 @@ class AppTests(Base):
         self.assertIsNone(self.app.current_conversation())
         self.assertEqual(len(self.store.messages_after(0, conversation)), 6)
 
+    def test_model_and_usage(self):
+        self.app.handle_text("/trangthai", "telegram")
+        text = self.telegram.sent[-1]
+        for part in ("Model: Sonnet 5.6", "Phiên 5 giờ: đã dùng 23%, đặt lại", "Tuần: đã dùng 84%, đặt lại"):
+            self.assertIn(part, text)
+        self.assertNotIn("usage credits", text)
+        self.assertEqual(self.store.runs_today(), 0)
+        count = len(calls())
+        self.app.refresh_usage()
+        self.assertEqual(len(calls()), count)
+        mode("credits")
+        self.app.refresh_usage(0)
+        self.assertIn("đang bật usage credits", self.app.status_text())
+        mode("nousage")
+        self.app.refresh_usage(0)
+        self.assertEqual(len(self.app.usage()["limits"]), 2)
+        for raw, name in (("claude-opus-5-20260101", "Opus 5"), ("sonnet", "Sonnet"), ("claude-haiku-5-5[1m]", "Haiku 5.5")):
+            self.assertEqual(claude.model_name(raw), name)
+
     def test_history(self):
         self.update("Tìm vé xe đi Đà Lạt")
         self.drain()

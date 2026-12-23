@@ -82,6 +82,8 @@ Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả 
 
 App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
+Dòng dưới ô nhập cho biết model đang dùng và phần hạn mức gói Pro đã dùng, tính cả claude.ai. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
+
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
 
 ## Thêm tác vụ theo lịch

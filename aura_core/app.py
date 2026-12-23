@@ -1,5 +1,6 @@
 """Tiến trình nền: hàng đợi gọi Claude, lịch chạy, bot Telegram và app web cục bộ."""
 import fcntl
+import json
 import logging
 import os
 import queue
@@ -11,7 +12,7 @@ from collections import Counter
 from datetime import datetime
 
 from . import tasks as task_module
-from .claude import ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude
+from .claude import ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude, model_name
 from .notify import Telegram, TelegramError, notify_mac
 from .paths import DATA, ROOT, load_config, load_secrets
 from .store import Store
@@ -43,6 +44,10 @@ class App:
         self.pending = Counter()  # số câu đang chờ trả lời của từng hội thoại
         self.stop = threading.Event()
         self.config_error = None
+        self.usage_lock = threading.Lock()
+        self.usage_tried = 0.0  # lần gần nhất thử đọc hạn mức
+        self.usage_stale = True  # vừa có lượt gọi Claude nên số cũ không còn đúng
+        self.web_seen = 0.0
 
     # Gửi tin
     def send_telegram(self, text):
@@ -115,6 +120,7 @@ class App:
             self.store.set("schedule_paused", None)
             return "Lịch đã chạy lại."
         if name == "/trangthai":
+            self.refresh_usage()
             return self.status_text()
         if name in ("/viec", "/chay"):
             try:
@@ -132,9 +138,52 @@ class App:
             return "Không có tác vụ này. Gõ /viec để xem danh sách."
         return HELP
 
+    # Model và hạn mức
+    def refresh_usage(self, min_age=120):
+        with self.usage_lock:
+            if time.time() - self.usage_tried < min_age:
+                return
+            self.usage_tried = time.time()
+            self.usage_stale = False
+            try:
+                self.runner.fetch_usage()
+            except ClaudeError as e:
+                log.warning("Hạn mức: %s", e)
+
+    def usage_loop(self):
+        """Chỉ đọc khi app đang mở: sau mỗi lượt gọi Claude, còn không thì 10 phút một lần."""
+        while not self.stop.is_set():
+            try:
+                if time.time() - self.web_seen < 60:
+                    self.refresh_usage(120 if self.usage_stale else 600)
+            except Exception:
+                log.exception("Lỗi khi đọc hạn mức")
+            self.stop.wait(5)
+
+    def usage(self):
+        return {"model": model_name(self.store.get("model") or self.config["model"]),
+                **json.loads(self.store.get("usage") or '{"ts": null, "limits": []}')}
+
+    def usage_lines(self):
+        usage = self.usage()
+        lines = [f"Model: {usage['model']}"]
+        for limit in usage["limits"]:
+            try:
+                reset = datetime.fromisoformat(limit["resets_at"].replace("Z", "+00:00")).astimezone()
+                when = f", đặt lại {reset:%H:%M %d/%m}"
+            except (AttributeError, TypeError, ValueError):
+                when = ""
+            lines.append(f"{limit['label']}: đã dùng {limit['percent']:.0f}%{when}")
+        if usage["ts"]:
+            lines.append(f"Hạn mức cập nhật lúc {datetime.fromtimestamp(usage['ts']):%H:%M %d/%m}")
+        else:
+            lines.append("Hạn mức gói Pro: chưa đọc được")
+        return lines
+
     def status_text(self):
         paused = float(self.store.get("claude_paused_until", 0))
-        lines = [f"Claude hôm nay: {self.store.runs_today()}/{self.config['max_claude_runs_per_day']} lượt",
+        lines = self.usage_lines() + [
+                 f"Aura gọi Claude hôm nay: {self.store.runs_today()}/{self.config['max_claude_runs_per_day']} lượt",
                  f"Lịch: {'đang tạm dừng' if self.store.get('schedule_paused') else 'đang chạy'}",
                  f"Telegram: {'đã nối' if self.telegram else 'chưa cài'}"]
         if paused > time.time():
@@ -190,6 +239,7 @@ class App:
                 job()
             except Exception:
                 log.exception("Lỗi khi xử lý một lượt gọi Claude")
+            self.usage_stale = True
 
     # Tác vụ
     def start_task(self, task, manual=False):
@@ -325,7 +375,7 @@ def serve():
         sys.exit("Aura đang chạy rồi.")
     app = App()
     server = make_server(app, app.config["web_port"])
-    loops = [app.worker, app.scheduler] + ([app.telegram_loop] if app.telegram else [])
+    loops = [app.worker, app.scheduler, app.usage_loop] + ([app.telegram_loop] if app.telegram else [])
     for loop in loops:
         threading.Thread(target=loop, daemon=True, name=loop.__name__).start()
     log.info("Aura đang chạy tại http://127.0.0.1:%s", server.server_port)

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura</title>
 <style>
-:root { color-scheme: light dark; --bg:#f6f5f2; --panel:#fff; --text:#22211f; --muted:#6b6862; --line:#dedbd4; --mine:#dce9e4; --accent:#1f6b57; }
-@media (prefers-color-scheme: dark) { :root { --bg:#1b1c1b; --panel:#252725; --text:#ecebe7; --muted:#a3a19a; --line:#3a3c39; --mine:#2b4039; --accent:#7cc7b0; } }
+:root { color-scheme: light dark; --bg:#f6f5f2; --panel:#fff; --text:#22211f; --muted:#6b6862; --line:#dedbd4; --mine:#dce9e4; --accent:#1f6b57; --warn:#a45a00; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1b1c1b; --panel:#252725; --text:#ecebe7; --muted:#a3a19a; --line:#3a3c39; --mine:#2b4039; --accent:#7cc7b0; --warn:#f0b060; } }
 * { box-sizing: border-box; }
 body { margin:0; height:100vh; display:flex; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, system-ui, sans-serif; }
 #side { width:264px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); padding:12px 8px; gap:8px; }
@@ -37,6 +37,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px 
 #busy { padding:0 16px 8px; color:var(--muted); min-height:30px; }
 form { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
 textarea { flex:1; resize:none; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+#usage { display:flex; flex-wrap:wrap; gap:4px 18px; padding:0 16px 12px; font-size:12px; color:var(--muted); }
+#usage b { color:var(--text); font-weight:600; }
+#usage span { display:inline-flex; align-items:center; gap:6px; }
+#usage i { width:56px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
+#usage i::before { content:""; display:block; height:100%; width:var(--used); background:var(--accent); }
+#usage .hot { color:var(--warn); } #usage .hot i::before { background:var(--warn); }
 </style>
 </head>
 <body>
@@ -52,12 +58,13 @@ textarea { flex:1; resize:none; font:inherit; color:inherit; background:var(--pa
 <main id="log" aria-live="polite"></main>
 <div id="busy"></div>
 <form id="form"><textarea id="text" rows="2" placeholder="Nhắn cho Aura" aria-label="Tin nhắn"></textarea><button>Gửi</button></form>
+<div id="usage" aria-label="Model và hạn mức gói"></div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const sources = { telegram: "Telegram", mac: "Mac", task: "Tác vụ" };
 // view: null là hội thoại mới chưa gửi gì, "activity" là hoạt động chung, còn lại là id hội thoại.
-let view = null, last = 0, taskKey = "", listKey = "", titles = new Map(), sending = false;
+let view = null, last = 0, taskKey = "", usageKey = "", listKey = "", titles = new Map(), sending = false;
 
 function addText(parent, text) {
   // Chỉ biến địa chỉ http(s) thành link; mọi thứ khác là văn bản thuần.
@@ -132,6 +139,28 @@ function showTasks(s) {
     run.addEventListener("click", () => trySend("/chay " + t.id)); row.append(name, run); return row;
   }));
 }
+function resetText(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return "";
+  const soon = d - Date.now() < 864e5;
+  return ", đặt lại " + d.toLocaleString("vi-VN", soon ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+}
+function showUsage(u) {
+  const key = JSON.stringify(u);
+  if (key === usageKey) return;
+  usageKey = key;
+  const model = document.createElement("b"); model.textContent = u.model;
+  const rows = u.limits.map(l => {
+    const row = document.createElement("span"), bar = document.createElement("i");
+    bar.style.setProperty("--used", Math.min(100, Math.max(0, l.percent)) + "%");
+    if ((l.severity && l.severity !== "normal") || l.percent >= 80) row.className = "hot";
+    row.append(l.label, bar, Math.round(l.percent) + "%" + resetText(l.resets_at));
+    return row;
+  });
+  if (!rows.length) { const row = document.createElement("span"); row.textContent = "Đang đọc hạn mức gói…"; rows.push(row); }
+  $("usage").title = u.ts ? "Phần đã dùng của gói, chung với claude.ai. Cập nhật lúc " + new Date(u.ts * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
+  $("usage").replaceChildren(model, ...rows);
+}
 async function poll() {
   const asked = view, after = last;
   try {
@@ -146,7 +175,7 @@ async function poll() {
       if (s.messages.length && atEnd) log.scrollTop = log.scrollHeight;
     }
     $("busy").textContent = asked !== null && s.busy ? "Aura đang làm…" : "";
-    showTasks(s);
+    showTasks(s); showUsage(s.usage);
   } catch { $("busy").textContent = "Mất kết nối với Aura. Kiểm tra bằng ./aura status"; }
 }
 async function trySend(text) {
