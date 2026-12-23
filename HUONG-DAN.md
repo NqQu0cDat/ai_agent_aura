@@ -83,11 +83,11 @@ Trong app, câu trả lời hiện dần kèm việc Claude đang làm, và nút
 
 Trong trò chuyện, Claude tìm được trên cả web nhưng chỉ mở được trang có link do bạn gửi. Lý do: Claude đọc được `notes/`, nên nếu mở được mọi trang thì một trang độc hại có thể dụ nó gửi ghi chú của bạn ra ngoài.
 
-App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`, và được sao lưu vào `data/backup/` mỗi khi bản mới đổi cấu trúc dữ liệu; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
+App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được) và chat tiếp; đổi tên hay xóa nằm trong nút "…" của từng hội thoại. Cuối thanh này là trang tác vụ và trạng thái, trang hoạt động, và nút đổi giao diện sáng, tối hoặc theo máy. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`, và được sao lưu vào `data/backup/` mỗi khi bản mới đổi cấu trúc dữ liệu; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
-Đổi model cho trò chuyện ở menu dưới ô nhập, hoặc gõ `/model opus 5.5`. Mỗi câu trả lời trong app ghi rõ model đã dùng. Danh sách phiên bản nằm ở `MODELS` trong `aura_core/claude.py`, cần cập nhật khi Anthropic ra bản mới. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
+Đổi model cho trò chuyện ở menu trong ô nhập, hoặc gõ `/model opus 5.5`. Mỗi câu trả lời trong app ghi rõ model đã dùng. Danh sách phiên bản nằm ở `MODELS` trong `aura_core/claude.py`, cần cập nhật khi Anthropic ra bản mới. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
-Dòng dưới ô nhập cho biết model đang dùng và phần hạn mức gói Pro đã dùng, tính cả claude.ai. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
+Nút nhỏ bên trái ô nhập cho biết hạn mức gần cạn nhất của gói Pro, tính cả claude.ai; bấm vào để xem đủ. Từ 80% thì nút đổi màu. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
 
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
 

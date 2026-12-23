@@ -4,35 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura</title>
+<script>
+// Đặt màu trước khi vẽ để trang không nháy.
+try { document.documentElement.dataset.theme = localStorage.getItem("theme") || ""; } catch {}
+</script>
 <style>
-:root { color-scheme: light dark; --bg:#f6f5f2; --panel:#fff; --text:#22211f; --muted:#6b6862; --line:#dedbd4; --mine:#dce9e4; --accent:#1f6b57; --warn:#a45a00; --hover:#efede7; }
-@media (prefers-color-scheme: dark) { :root { --bg:#1b1c1b; --panel:#252725; --text:#ecebe7; --muted:#a3a19a; --line:#3a3c39; --mine:#2b4039; --accent:#7cc7b0; --warn:#f0b060; --hover:#323532; } }
+:root { color-scheme:light dark; --bg:light-dark(#f6f5f2, #1b1c1b); --panel:light-dark(#fff, #252725); --text:light-dark(#22211f, #ecebe7); --muted:light-dark(#6b6862, #a3a19a); --line:light-dark(#dedbd4, #3a3c39); --mine:light-dark(#dce9e4, #2b4039); --accent:light-dark(#1f6b57, #7cc7b0); --warn:light-dark(#a45a00, #f0b060); --hover:light-dark(#efede7, #323532); }
+:root[data-theme=light] { color-scheme:light; } :root[data-theme=dark] { color-scheme:dark; }
 * { box-sizing: border-box; }
 body { margin:0; height:100vh; display:flex; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, system-ui, sans-serif; }
-#side { width:264px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); padding:12px 8px; gap:8px; }
+.ic { flex:none; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+#side { width:260px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); padding:10px 8px; gap:2px; }
 body.closed #side { display:none; }
-#side input { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 10px; width:100%; }
-#list { flex:1; overflow-y:auto; }
+#find { display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:8px; color:var(--muted); } #find:focus-within { background:var(--hover); }
+#side input { flex:1; min-width:0; font:inherit; color:var(--text); background:none; border:0; padding:7px 0; } #side input:focus-visible { outline:none; }
+#list { flex:1; overflow-y:auto; margin:4px 0; }
 #list h2 { font-size:12px; font-weight:600; color:var(--muted); margin:14px 10px 4px; }
 #list p { color:var(--muted); margin:14px 10px; }
-.item { display:block; width:100%; text-align:left; border:0; background:none; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:7px 10px; }
-.item:hover { background:var(--panel); } .item[aria-current=true] { background:var(--mine); }
-#main { flex:1; min-width:0; display:flex; flex-direction:column; }
-header { display:flex; gap:8px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
-header h1 { font-size:16px; margin:0 auto 0 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-header button { flex:none; }
+.item { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:none; color:var(--text); padding:7px 10px; }
+.item:hover, .row:hover .item, .row:focus-within .item { background:var(--hover); } .row .item[aria-current=true], .item[aria-current=true] { background:var(--mine); }
+#new { color:var(--accent); font-weight:600; }
+.row { position:relative; } .row .item { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row:hover .item, .row:focus-within .item, .row .item[aria-current=true] { padding-right:38px; }
+.more { position:absolute; right:4px; top:4px; display:flex; border:0; background:none; color:var(--muted); padding:5px; opacity:0; } .more:hover { color:var(--text); }
+.row:hover .more, .more:focus-visible, .more[aria-expanded=true], .item[aria-current=true] + .more { opacity:1; }
+@media (hover:none) { .more { opacity:1; } }
+#main { --gutter:max(16px, calc((100% - 760px) / 2)); flex:1; min-width:0; display:flex; flex-direction:column; }
+#hello { text-wrap:balance; flex:1; display:flex; align-items:flex-end; justify-content:center; padding:0 16px 24px; text-align:center; font-size:27px; font-weight:600; letter-spacing:-.01em; }
+.start #log, .start #busy:empty { display:none; } .start form { margin-bottom:12px; }
+#ideas { flex:1.3; display:flex; flex-wrap:wrap; justify-content:center; align-content:flex-start; gap:8px; padding:0 var(--gutter); }
+#ideas button { color:var(--text); background:none; border-radius:18px; padding:5px 14px; font-size:14px; } #ideas button:hover { background:var(--hover); }
+header { display:flex; gap:8px; align-items:center; padding:9px 12px; }
+header h1 { font-size:15px; font-weight:600; margin:0 auto 0 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#menu { flex:none; display:flex; border:0; background:none; color:var(--muted); padding:7px; } #menu:hover { background:var(--hover); }
 [hidden] { display:none !important; }
-@media (max-width:700px) { #side { position:absolute; inset:0 auto 0 0; z-index:1; background:var(--bg); } }
+@media (max-width:700px) { #side { position:absolute; inset:0 auto 0 0; z-index:4; background:var(--bg); box-shadow:0 0 40px rgb(0 0 0 / .25); } }
 button { font:inherit; color:var(--accent); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:5px 12px; cursor:pointer; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-#panel { padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
-#panel p { margin:0 0 8px; white-space:pre-line; color:var(--muted); }
-.task { display:flex; align-items:center; gap:8px; padding:4px 0; } .task span { margin-right:auto; }
-#log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
-.msg { max-width:min(640px, 85%); padding:9px 13px; border-radius:12px; background:var(--panel); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; }
+#panel { flex:1; overflow-y:auto; padding:12px var(--gutter) 32px; }
+#panel h2 { font-size:13px; font-weight:600; color:var(--muted); margin:18px 0 8px; }
+#panel p { margin:0; white-space:pre-line; line-height:1.75; } #panel p, #tasks { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+.task { display:flex; align-items:center; gap:8px; padding:7px 0; } .task + .task { border-top:1px solid var(--line); } .task span { margin-right:auto; }
+#log { flex:1; overflow-y:auto; padding:16px var(--gutter); display:flex; flex-direction:column; gap:18px; }
+.msg { flex:none; max-width:85%; padding:9px 14px; border-radius:16px; background:var(--panel); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; }
 .user { align-self:flex-end; background:var(--mine); border-color:transparent; }
-.notice { border-left:3px solid var(--accent); }
-.msg small { display:block; color:var(--muted); font-size:12px; }
+.assistant { max-width:100%; background:none; border:0; padding:0 4px; }
+.notice { max-width:100%; border-radius:12px; }
+.msg small { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
 .msg a { color:var(--accent); }
 .md { white-space:normal; } .md > :first-child { margin-top:0; } .md > p:last-of-type { margin-bottom:4px; }
 .md p, .md ul, .md ol, .md pre, .md blockquote, .md .scroll { margin:0 0 10px; }
@@ -45,56 +63,67 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px 
 #step { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
 #step::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity:.25; } }
-#busy { padding:0 16px 8px; color:var(--muted); min-height:30px; }
-form { position:relative; margin:0 16px 8px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 10px 8px; }
+#busy { padding:0 var(--gutter) 8px; color:var(--muted); min-height:30px; }
+form { position:relative; margin:0 var(--gutter) 16px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 10px 8px; }
 form:focus-within { border-color:var(--accent); }
 textarea { display:block; width:100%; resize:none; font:inherit; color:inherit; background:none; border:0; padding:2px 6px; }
 form textarea:focus-visible { outline:none; }
-#bar { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
-#model { display:flex; align-items:center; gap:6px; border:0; background:none; color:var(--text); font-size:13px; padding:5px 9px; }
-#model:hover, #model[aria-expanded=true] { background:var(--hover); }
+#bar { display:flex; align-items:center; gap:8px; }
+#model, #limit { display:flex; align-items:center; gap:6px; border:0; background:none; color:var(--text); font-size:13px; padding:5px 9px; }
+#limit { margin-right:auto; color:var(--muted); } #limit.hot { color:var(--warn); }
+#limit i { width:14px; height:14px; border-radius:50%; background:radial-gradient(closest-side, var(--panel) 62%, transparent 65%), conic-gradient(currentColor var(--used, 0%), var(--line) 0); }
+#model:hover, #limit:hover, #model[aria-expanded=true], #limit[aria-expanded=true] { background:var(--hover); }
 #model svg { width:10px; height:10px; transition:transform .15s; }
 #model[aria-expanded=true] svg { transform:rotate(180deg); }
 #send { background:var(--accent); color:var(--panel); border-color:transparent; }
-#menuModel { position:absolute; right:10px; bottom:52px; width:290px; max-width:calc(100vw - 52px); max-height:min(420px, 60vh); overflow-y:auto; z-index:2; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 28px rgb(0 0 0 / .18); }
-#menuModel button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:none; color:var(--text); padding:7px 10px; border-radius:9px; }
-#menuModel button:hover, #menuModel button:focus-visible { background:var(--hover); outline:none; }
+#menuModel, #usage, #menuItem { position:absolute; right:10px; bottom:52px; width:290px; max-width:calc(100vw - 52px); max-height:min(420px, 60vh); overflow-y:auto; z-index:2; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 28px rgb(0 0 0 / .18); }
+#menuItem { position:fixed; right:auto; bottom:auto; width:170px; z-index:5; }
+.start #menuModel { bottom:auto; top:calc(100% + 6px); max-height:38vh; }
+#menuModel button, #menuItem button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:none; color:var(--text); padding:7px 10px; border-radius:9px; }
+#menuItem .bad { color:var(--warn); }
+#menuModel button:hover, #menuModel button:focus-visible, #menuItem button:hover, #menuItem button:focus-visible { background:var(--hover); outline:none; }
 #menuModel span { flex:1; font-size:14px; line-height:1.35; }
 #menuModel small { display:block; font-size:12px; color:var(--muted); }
 #menuModel svg { flex:none; width:15px; height:15px; color:var(--accent); }
 #menuModel hr { border:0; border-top:1px solid var(--line); margin:6px 8px; }
 #menuModel h3 { margin:8px 10px 2px; font-size:12px; font-weight:600; color:var(--muted); }
 @media (prefers-reduced-motion: reduce) { #model svg { transition:none; } #step::before { animation:none; } }
-#usage { display:flex; flex-wrap:wrap; gap:4px 18px; padding:0 22px 12px; min-height:30px; font-size:12px; color:var(--muted); }
-#usage span { display:inline-flex; align-items:center; gap:6px; }
-#usage i { width:56px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
+#usage { right:auto; left:10px; width:300px; padding:12px 14px; font-size:13px; } .start #usage { bottom:auto; top:calc(100% + 6px); }
+#usage span { display:flex; justify-content:space-between; } #usage small { display:block; color:var(--muted); font-size:12px; margin-bottom:12px; } #usage small:last-child { margin:0; }
+#usage i { display:block; margin:5px 0 4px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
 #usage i::before { content:""; display:block; height:100%; width:var(--used); background:var(--accent); }
-#usage .hot { color:var(--warn); } #usage .hot i::before { background:var(--warn); }
+#usage .hot { color:var(--warn); } #usage .hot + i::before { background:var(--warn); }
 </style>
 </head>
 <body>
+<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol></svg>
 <nav id="side" aria-label="Lịch sử hội thoại">
-<button id="new">Hội thoại mới</button>
-<input id="search" type="search" placeholder="Tìm trong lịch sử" aria-label="Tìm trong lịch sử">
+<button id="new" class="item"><svg class="ic" aria-hidden="true"><use href="#i-new"/></svg>Hội thoại mới</button>
+<label id="find"><svg class="ic" aria-hidden="true"><use href="#i-find"/></svg><input id="search" type="search" placeholder="Tìm trong lịch sử" aria-label="Tìm trong lịch sử"></label>
 <div id="list"></div>
-<button id="activity" class="item">Hoạt động và thông báo</button>
+<button id="tasksPage" class="item"><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg>Tác vụ và trạng thái</button>
+<button id="activity" class="item"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoạt động</button>
+<button id="theme" class="item"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><span></span></button>
 </nav>
+<div id="menuItem" role="menu" aria-label="Hội thoại" hidden></div>
 <div id="main">
-<header><button id="menu" aria-label="Ẩn hoặc hiện lịch sử">☰</button><h1 id="title">Aura</h1><button id="rename" hidden>Đổi tên</button><button id="delete" hidden>Xóa</button><button id="toggle" aria-expanded="false">Tác vụ</button></header>
-<section id="panel" hidden><p id="status"></p><div id="tasks"></div></section>
+<header><button id="menu" aria-label="Ẩn hoặc hiện thanh bên"><svg class="ic" aria-hidden="true"><use href="#i-side"/></svg></button><h1 id="title">Aura</h1></header>
+<section id="panel" hidden><h2>Tác vụ theo lịch</h2><div id="tasks"></div><h2>Trạng thái</h2><p id="status"></p></section>
+<div id="hello" hidden></div>
 <main id="log" aria-live="polite"></main>
 <div id="busy"></div>
 <form id="form">
 <textarea id="text" rows="2" placeholder="Nhắn cho Aura" aria-label="Tin nhắn"></textarea>
-<div id="bar"><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button type="button" id="stop" hidden>Dừng</button><button id="send">Gửi</button></div>
+<div id="bar"><button type="button" id="limit" aria-haspopup="dialog" aria-expanded="false" aria-label="Hạn mức gói"><i></i><span></span></button><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button type="button" id="stop" hidden>Dừng</button><button id="send">Gửi</button></div>
 <div id="menuModel" role="menu" aria-label="Chọn model" hidden></div>
+<div id="usage" role="dialog" aria-label="Hạn mức gói" hidden></div>
 </form>
-<div id="usage" aria-label="Hạn mức gói"></div>
+<div id="ideas" hidden></div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const sources = { telegram: "Telegram", mac: "Mac", task: "Tác vụ" };
-// view: null là hội thoại mới chưa gửi gì, "activity" là hoạt động chung, còn lại là id hội thoại.
+// view: null là hội thoại mới chưa gửi gì, "activity" là hoạt động chung, "tasks" là trang tác vụ, còn lại là id hội thoại.
 let view = null, last = 0, taskKey = "", usageKey = "", listKey = "", titles = new Map(), sending = false, models = [], model = "";
 
 function addText(parent, text) {
@@ -214,10 +243,13 @@ function open(next) {
   heading(); poll(); $("text").focus();
 }
 function heading() {
-  const chat = typeof view === "number";
-  $("title").textContent = view === "activity" ? "Hoạt động và thông báo" : chat ? titles.get(view) || "Hội thoại" : "Hội thoại mới";
-  $("rename").hidden = $("delete").hidden = !chat;
+  const hour = new Date().getHours(), page = view === "tasks";
+  $("title").textContent = view === "activity" ? "Hoạt động" : page ? "Tác vụ và trạng thái" : view === null ? "" : titles.get(view) || "Hội thoại";
+  $("hello").textContent = (hour < 11 ? "Chào buổi sáng" : hour < 14 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối") + ", mình giúp gì được?";
+  document.body.classList.toggle("start", view === null);
+  $("hello").hidden = $("ideas").hidden = view !== null; $("panel").hidden = !page; $("log").hidden = $("busy").hidden = $("form").hidden = page;
   $("activity").setAttribute("aria-current", String(view === "activity"));
+  $("tasksPage").setAttribute("aria-current", String(page));
   for (const item of $("list").querySelectorAll(".item")) item.setAttribute("aria-current", String(Number(item.dataset.id) === view));
 }
 function group(updated) {
@@ -237,10 +269,13 @@ async function loadList() {
       titles.set(c.id, c.title);
       const g = group(c.updated);
       if (g !== name) { const h = document.createElement("h2"); h.textContent = name = g; nodes.push(h); }
-      const b = document.createElement("button");
+      const b = document.createElement("button"), more = document.createElement("button"), row = node("div", b, more);
       b.className = "item"; b.dataset.id = c.id; b.textContent = b.title = c.title;
       b.addEventListener("click", () => open(c.id));
-      nodes.push(b);
+      more.className = "more"; more.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-more"/></svg>';
+      more.setAttribute("aria-label", "Tùy chọn cho " + c.title); more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", () => itemMenu(c.id, more));
+      row.className = "row"; nodes.push(row);
     }
     if (!nodes.length) { const p = document.createElement("p"); p.textContent = q ? "Không tìm thấy hội thoại nào." : "Chưa có hội thoại nào."; nodes.push(p); }
     $("list").replaceChildren(...nodes);
@@ -307,7 +342,7 @@ function openMenu(all) {
     nodes.push(...top.map(modelButton), document.createElement("hr"), more);
   }
   $("menuModel").replaceChildren(...nodes);
-  $("menuModel").hidden = false; $("model").setAttribute("aria-expanded", "true");
+  toggleUsage(false); $("menuModel").hidden = false; $("model").setAttribute("aria-expanded", "true");
   ($("menuModel").querySelector("[aria-checked=true]") || $("menuModel").querySelector("button")).focus();
 }
 function closeMenu(refocus) {
@@ -321,16 +356,42 @@ function showUsage(u) {
   usageKey = key;
   models = u.models; model = u.model;
   $("modelName").textContent = (models.find(m => m.id === model) || {}).name || model;
-  const rows = u.limits.map(l => {
-    const row = document.createElement("span"), bar = document.createElement("i");
+  const hot = l => (l.severity && l.severity !== "normal") || l.percent >= 80, percent = l => Math.round(l.percent) + "%";
+  // Nút nhỏ luôn cho thấy hạn mức gần cạn nhất; bấm vào mới hiện đủ các dòng.
+  const top = u.limits.reduce((a, b) => !a || b.percent > a.percent ? b : a, null);
+  $("limit").className = u.credits || (top && hot(top)) ? "hot" : "";
+  $("limit").lastChild.textContent = u.credits ? "Usage credits đang bật" : top ? top.label + " " + percent(top) : "Hạn mức";
+  $("limit").firstChild.style.setProperty("--used", (top ? top.percent : 0) + "%");
+  const rows = u.limits.flatMap(l => {
+    const row = node("span", node("b", l.label), percent(l)), bar = node("i");
     bar.style.setProperty("--used", Math.min(100, Math.max(0, l.percent)) + "%");
-    if ((l.severity && l.severity !== "normal") || l.percent >= 80) row.className = "hot";
-    row.append(l.label, bar, Math.round(l.percent) + "%" + resetText(l.resets_at));
-    return row;
+    if (hot(l)) row.className = "hot";
+    return [row, bar, node("small", resetText(l.resets_at).replace(", đ", "Đ"))];
   });
-  if (!rows.length) { const row = document.createElement("span"); row.textContent = "Đang đọc hạn mức gói…"; rows.push(row); }
-  $("usage").title = u.ts ? "Phần đã dùng của gói, chung với claude.ai. Cập nhật lúc " + new Date(u.ts * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
+  if (u.credits) {
+    const warn = node("small", "Có thể phát sinh tiền khi hết hạn mức. ", link("https://claude.ai/settings/usage", "Tắt usage credits"));
+    warn.className = "hot"; rows.unshift(warn);
+  }
+  rows.push(node("small", u.ts ? "Tính chung với claude.ai. Cập nhật lúc " + new Date(u.ts * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "Đang đọc hạn mức gói…"));
   $("usage").replaceChildren(...rows);
+}
+function toggleUsage(show) { $("usage").hidden = !show; $("limit").setAttribute("aria-expanded", String(show)); }
+let itemButton = null;
+function closeItem(refocus) {
+  if (!itemButton) return;
+  $("menuItem").hidden = true; itemButton.setAttribute("aria-expanded", "false");
+  if (refocus) itemButton.focus();
+  itemButton = null;
+}
+function itemMenu(id, button) {
+  const again = itemButton === button; closeItem(); if (again) return;
+  const rename = menuButton("Đổi tên", "", ""), remove = menuButton("Xóa", "", ""), at = button.getBoundingClientRect();
+  rename.addEventListener("click", () => { closeItem(); renameItem(id); });
+  remove.addEventListener("click", () => { closeItem(); removeItem(id); });
+  remove.className = "bad"; itemButton = button; button.setAttribute("aria-expanded", "true");
+  $("menuItem").replaceChildren(rename, remove); $("menuItem").hidden = false;
+  $("menuItem").style.left = at.left + "px"; $("menuItem").style.top = Math.min(at.bottom + 4, innerHeight - $("menuItem").offsetHeight - 8) + "px";
+  rename.focus();
 }
 async function poll() {
   const asked = view, after = last;
@@ -340,7 +401,7 @@ async function poll() {
     if (r.status === 404) return open(null);
     const s = await r.json();
     if (asked !== view || after !== last) return;
-    if (asked !== null) {
+    if (typeof asked === "number" || asked === "activity") {
       const log = $("log"), atEnd = !after || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
       for (const m of s.messages) { show(m); last = m.id; }
       showLive(s.live);
@@ -381,31 +442,53 @@ $("stop").addEventListener("click", async () => {
 });
 $("new").addEventListener("click", () => open(null));
 $("activity").addEventListener("click", () => open("activity"));
+$("tasksPage").addEventListener("click", () => open("tasks"));
 $("menu").addEventListener("click", () => document.body.classList.toggle("closed"));
 $("search").addEventListener("input", () => loadList().catch(() => {}));
-$("rename").addEventListener("click", async () => {
-  const id = view, title = prompt("Tên mới của hội thoại", titles.get(id));
+async function renameItem(id) {
+  const title = prompt("Tên mới của hội thoại", titles.get(id));
   if (!title || !title.trim()) return;
   try { await post("/api/rename", { conversation: id, text: title }); await loadList(); }
-  catch { $("busy").textContent = "Chưa đổi được tên, hãy thử lại."; }
-});
-$("delete").addEventListener("click", async () => {
-  const id = view;
-  if (!confirm("Xóa hẳn hội thoại này khỏi Aura?")) return;
+  catch { alert("Chưa đổi được tên, hãy thử lại."); }
+}
+async function removeItem(id) {
+  if (!confirm("Xóa hẳn hội thoại \"" + titles.get(id) + "\" khỏi Aura?")) return;
   try { await post("/api/delete", { conversation: id }); await loadList(); if (view === id) open(null); }
-  catch (e) { $("busy").textContent = e.status === 409 ? "Aura đang trả lời, đợi xong rồi hãy xóa." : "Chưa xóa được, hãy thử lại."; }
+  catch (e) { alert(e.status === 409 ? "Aura đang trả lời, đợi xong rồi hãy xóa." : "Chưa xóa được, hãy thử lại."); }
+}
+// Gợi ý chỉ điền vào ô nhập để sửa, không tự gửi.
+$("ideas").append(...["Tìm việc Data Analyst Intern tại ", "So sánh vé xe và máy bay đi ", "Tóm tắt trang này: ", "Lập kế hoạch tuần này cho mình: "].map(idea => {
+  const b = node("button", idea.trim().replace(/:$/, "") + "…");
+  b.addEventListener("click", () => { $("text").value = idea; $("text").focus(); });
+  return b;
+}));
+function theme(next) {
+  if (next !== undefined) { document.documentElement.dataset.theme = next; try { localStorage.setItem("theme", next); } catch {} }
+  $("theme").lastChild.textContent = "Giao diện: " + ({ light: "sáng", dark: "tối" }[document.documentElement.dataset.theme] || "theo máy");
+}
+$("theme").addEventListener("click", () => theme({ "": "light", light: "dark", dark: "" }[document.documentElement.dataset.theme] ?? ""));
+theme();
+$("limit").addEventListener("click", () => { closeMenu(false); toggleUsage($("usage").hidden); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (itemButton) closeItem(true);
+  if (!$("usage").hidden) { toggleUsage(false); $("limit").focus(); }
 });
 $("model").addEventListener("click", () => $("menuModel").hidden ? models.length && openMenu(false) : closeMenu(true));
-$("menuModel").addEventListener("keydown", e => {
-  const items = [...$("menuModel").querySelectorAll("button")], at = items.indexOf(document.activeElement);
+for (const [menu, close] of [[$("menuModel"), closeMenu], [$("menuItem"), closeItem]]) menu.addEventListener("keydown", e => {
+  const items = [...menu.querySelectorAll("button")], at = items.indexOf(document.activeElement);
   const to = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 }[e.key];
   if (to !== undefined) { e.preventDefault(); items[to % items.length].focus(); }
-  else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
-  else if (e.key === "Tab") closeMenu(false);
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+  else if (e.key === "Tab") close(false);
 });
 // composedPath: khi chuyển giữa hai trang của menu, nút vừa bấm đã bị thay nên không còn nằm trong menu.
-document.addEventListener("click", e => { const path = e.composedPath(); if (!path.includes($("menuModel")) && !path.includes($("model"))) closeMenu(false); });
-$("toggle").addEventListener("click", () => { $("panel").hidden = !$("panel").hidden; $("toggle").setAttribute("aria-expanded", String(!$("panel").hidden)); });
+document.addEventListener("click", e => {
+  const outside = (...parts) => !parts.some(p => e.composedPath().includes(p));
+  if (outside($("menuModel"), $("model"))) closeMenu(false);
+  if (outside($("usage"), $("limit"))) toggleUsage(false);
+  if (itemButton && outside($("menuItem"), itemButton)) closeItem(false);
+});
 if (innerWidth <= 700) document.body.classList.add("closed");
 loadList().then(d => open(d.current)).catch(() => open(null));
 setInterval(() => { poll(); loadList().catch(() => {}); }, 2000);

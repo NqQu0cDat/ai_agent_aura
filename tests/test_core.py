@@ -258,6 +258,7 @@ class AppTests(Base):
         mode("credits")
         self.app.refresh_usage(0)
         self.assertIn("đang bật usage credits", self.app.status_text())
+        self.assertTrue(self.app.usage()["credits"])
         mode("nousage")
         self.app.refresh_usage(0)
         self.assertEqual(len(self.app.usage()["limits"]), 2)

@@ -229,6 +229,7 @@ class App:
 
     def usage(self):
         return {"model": self.chat_model(), "models": self.models(),
+                "credits": bool(self.store.get("usage_credits_warning")),
                 **json.loads(self.store.get("usage") or '{"ts": null, "limits": []}')}
 
     def usage_lines(self):
