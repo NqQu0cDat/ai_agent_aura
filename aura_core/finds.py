@@ -78,7 +78,7 @@ def sites(folder=JOBS):
     allowed = profile.get("trang_web") or []
     chosen = [s for s in allowed if s in _load(folder / "ket-qua" / "chon-trang.json", [])] or profile.get("trang_tich_san") or allowed
     known = _load(folder / "ket-qua" / "tinh-trang.json", {})
-    blocked = _load(folder / "ket-qua" / "moi-nhat.json", {}).get("bi_chan") or []
+    blocked = profile.get("trang_hay_chan") or []  # dùng khi chưa có ghi nhận nào trên máy này
     return [{"name": s, "on": s in chosen, "readable": known[s]["doc_duoc"] if s in known else False if s in blocked else None,
              "date": known.get(s, {}).get("ngay")} for s in allowed]
 

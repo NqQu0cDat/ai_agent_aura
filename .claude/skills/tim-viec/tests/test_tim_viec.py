@@ -130,9 +130,31 @@ class T(unittest.TestCase):
             self.assertEqual(tv.trang_da_chon(dict(HS, trang_tich_san=["itviec.com"]), Path(ra)), ["itviec.com"])
             self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
 
+    def test_so_do_trang(self):
+        hs = dict(HS, vi_tri=["Data Analyst Intern", "Junior Data Analyst"], vi_tri_gan=["Business Analyst"],
+                  tu_khoa_loai=["senior", "trưởng phòng"], trang_web=["joywork.vn", "topcv.vn"])
+        def u(ten, ngay="2026-12-22", mien="joywork.vn"):
+            return f"<url><loc>https://{mien}/jobs/{ten}--c1</loc><lastmod>{ngay}T08:13:07.026Z</lastmod></url>"
+        xml = "<urlset>" + "".join([
+            u("business-analyst-ai"), u("data-analyst-(junior)"), u("thuc-tap-sinh-phan-tich-du-lieu", "2026-12-23"),
+            u("ke-toan"), u("senior-business-analyst"), u("truong-phong-business-analyst"),
+            u("junior-data-analyst", "2026-10-01"), u("junior-data-analyst", mien="evil.com")]) + "</urlset>"
+        with mock.patch.object(tv, "tai_so_do", return_value=xml) as tai:
+            link = tv.link_tu_so_do(hs, NGAY)
+            self.assertEqual([x.split("/")[-1] for x in link],
+                             ["thuc-tap-sinh-phan-tich-du-lieu--c1", "data-analyst-(junior)--c1", "business-analyst-ai--c1"])
+            self.assertEqual(tai.call_count, 1)
+            self.assertEqual(len(tv.link_tu_so_do(hs, NGAY, toi_da=2)), 2)
+        self.assertIn("  " + link[1], tv.cau_lenh(hs, NGAY, link))
+        self.assertNotIn("Các tin sau", tv.cau_lenh(hs, NGAY))
+        with mock.patch.object(tv, "tai_so_do", side_effect=OSError), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(tv.link_tu_so_do(hs, NGAY), [])
+        giu = tv.xu_ly([tin(link=link[1])], dict(hs, trang_web=["joywork.vn"]), NGAY)[0]
+        self.assertEqual(giu[0]["link"], link[1])
+
     def test_ho_so_that(self):
         hs = tv.doc_ho_so(tv.GOC / "ho-so.json")
-        self.assertLessEqual(set(hs["trang_tich_san"]), set(hs["trang_web"]))
+        self.assertLessEqual(set(hs["trang_tich_san"] + hs["trang_hay_chan"]), set(hs["trang_web"]))
 
     def test_goi_qua_loi(self):
         """Lõi giả ghi lại tham số, kiểm tra cách gọi và cách xử lý lỗi."""
