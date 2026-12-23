@@ -78,6 +78,8 @@ def make_server(app, port):
                 return self._send(404, {"error": "conversation"})
             if self.path == "/api/send" and text.strip():
                 return self._send(200, {"conversation": app.handle_text(text, "mac", conversation)})
+            if self.path == "/api/model" and app.set_model(text):
+                return self._send(200, {"ok": True})
             if self.path == "/api/rename" and conversation and text.strip():
                 app.store.rename_conversation(conversation, text)
                 return self._send(200, {"ok": True})

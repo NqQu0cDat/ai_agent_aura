@@ -12,7 +12,7 @@ from collections import Counter
 from datetime import datetime
 
 from . import tasks as task_module
-from .claude import ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude, model_name
+from .claude import MODELS, ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude, model_name
 from .notify import Telegram, TelegramError, notify_mac
 from .paths import DATA, ROOT, load_config, load_secrets
 from .store import Store
@@ -25,7 +25,8 @@ HELP = """Cứ nhắn bình thường để trò chuyện. Các lệnh:
 /chay <id>  chạy ngay một tác vụ
 /dung  tạm dừng mọi tác vụ theo lịch
 /tieptuc  chạy lại lịch
-/trangthai  xem tình trạng"""
+/model  xem hoặc đổi model, ví dụ /model opus
+/trangthai  xem tình trạng, model và hạn mức"""
 
 
 class App:
@@ -122,6 +123,12 @@ class App:
         if name == "/trangthai":
             self.refresh_usage()
             return self.status_text()
+        if name == "/model":
+            choice = argument.strip().lower()
+            if choice and not self.set_model(choice):
+                return f"Không có model này. Chọn một trong: {', '.join(MODELS)}."
+            return "\n".join(f"{'>' if m['id'] == self.chat_model() else '-'} {m['id']}: {m['name']}, {m['note']}"
+                             for m in self.models()) + "\nĐổi bằng cách gõ, ví dụ: /model opus"
         if name in ("/viec", "/chay"):
             try:
                 tasks = task_module.load_tasks()
@@ -139,6 +146,24 @@ class App:
         return HELP
 
     # Model và hạn mức
+    def chat_model(self):
+        """Model cho trò chuyện. Tác vụ theo lịch vẫn dùng model trong tệp cấu hình."""
+        return self.store.get("chat_model") or self.config["model"]
+
+    def set_model(self, choice):
+        if choice not in MODELS:
+            return False
+        self.store.set("chat_model", choice)
+        self.usage_stale = True
+        return True
+
+    def models(self):
+        choices = list(MODELS)
+        if self.chat_model() not in choices:
+            choices.insert(0, self.chat_model())
+        return [{"id": m, "name": model_name(self.store.get(f"model:{m}") or m), "note": MODELS.get(m, "đặt trong cấu hình")}
+                for m in choices]
+
     def refresh_usage(self, min_age=120):
         with self.usage_lock:
             if time.time() - self.usage_tried < min_age:
@@ -146,7 +171,7 @@ class App:
             self.usage_tried = time.time()
             self.usage_stale = False
             try:
-                self.runner.fetch_usage()
+                self.runner.fetch_usage(self.chat_model())
             except ClaudeError as e:
                 log.warning("Hạn mức: %s", e)
 
@@ -161,12 +186,12 @@ class App:
             self.stop.wait(5)
 
     def usage(self):
-        return {"model": model_name(self.store.get("model") or self.config["model"]),
+        return {"model": self.chat_model(), "models": self.models(),
                 **json.loads(self.store.get("usage") or '{"ts": null, "limits": []}')}
 
     def usage_lines(self):
         usage = self.usage()
-        lines = [f"Model: {usage['model']}"]
+        lines = [f"Model: {m['name']}" for m in usage["models"] if m["id"] == usage["model"]]
         for limit in usage["limits"]:
             try:
                 reset = datetime.fromisoformat(limit["resets_at"].replace("Z", "+00:00")).astimezone()
@@ -207,9 +232,9 @@ class App:
             try:
                 if not session:
                     raise SessionMissing
-                answer, session = self.runner.run(text, resume=session)
+                answer, session = self.runner.run(text, resume=session, model=self.chat_model())
             except SessionMissing:
-                answer, session = self.runner.run(self.with_history(text, conversation))
+                answer, session = self.runner.run(self.with_history(text, conversation), model=self.chat_model())
             self.store.set_session(conversation, session)
         except ClaudeError as e:
             answer = str(e)

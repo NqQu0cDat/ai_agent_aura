@@ -193,6 +193,25 @@ class AppTests(Base):
         for raw, name in (("claude-opus-5-20260101", "Opus 5"), ("sonnet", "Sonnet"), ("claude-haiku-5-5[1m]", "Haiku 5.5")):
             self.assertEqual(claude.model_name(raw), name)
 
+    def test_change_model(self):
+        self.app.handle_text("/model fable", "telegram")
+        self.assertIn("Không có model này", self.telegram.sent[-1])
+        self.app.handle_text("/model Opus", "telegram")
+        self.assertIn("> opus", self.telegram.sent[-1])
+        self.app.handle_text("chào", "mac")
+        self.drain()
+        argv = calls()[-1]["argv"]
+        self.assertEqual(argv[argv.index("--model") + 1], "opus")
+        self.assertIn("Model: Opus 5.6", self.app.status_text())
+        self.app.run_task({"id": "t", "type": "claude", "prompt_file": "prompts/ban-tin-sang.md", "notify": []})
+        argv = calls()[-1]["argv"]
+        self.assertEqual(argv[argv.index("--model") + 1], CONFIG["model"])
+        count = len(calls())
+        for name in ("fable", "claude-fable-5-2", "sonnet[1m]", "claude-sonnet-4-6[1m]"):
+            with self.assertRaises(claude.BillingGuardError):
+                self.runner.run("x", model=name)
+        self.assertEqual(len(calls()), count)
+
     def test_history(self):
         self.update("Tìm vé xe đi Đà Lạt")
         self.drain()
@@ -284,6 +303,9 @@ class AppTests(Base):
         self.assertFalse(state["busy"])
         self.assertEqual(request("POST", "/api/rename", about, **{"X-Aura": "1"})[0], 200)
         self.assertEqual(json.loads(request("GET", "/api/conversations?q=ten")[1])["conversations"][0]["title"], "Tên mới")
+        for name, code in (("opus", 200), ("fable", 400)):
+            self.assertEqual(request("POST", "/api/model", json.dumps({"text": name}), **{"X-Aura": "1"})[0], code)
+        self.assertEqual(self.app.chat_model(), "opus")
         self.assertEqual(request("POST", "/api/delete", about)[0], 403)
         self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 200)
         self.assertEqual(request("GET", f"/api/state?conversation={conversation}")[0], 404)

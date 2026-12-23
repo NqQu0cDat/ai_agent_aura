@@ -82,6 +82,8 @@ Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả 
 
 App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
+Đổi model cho trò chuyện ở menu dưới ô nhập, hoặc gõ `/model opus`. Có ba lựa chọn nằm trong gói Pro: `haiku`, `sonnet`, `opus`. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
+
 Dòng dưới ô nhập cho biết model đang dùng và phần hạn mức gói Pro đã dùng, tính cả claude.ai. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
 
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
@@ -103,7 +105,7 @@ Tác vụ `command` chạy với toàn quyền của tài khoản máy bạn, v�
 Hạn mức dùng chung với claude.ai và Claude Code bạn dùng hằng ngày. Trong `config/aura.json`:
 
 - `max_claude_runs_per_day` (40) và `max_scheduled_claude_runs_per_day` (8) là số mình đặt tạm, không phải con số của Anthropic.
-- `model` là `sonnet`. Đổi thành `haiku` để nhẹ hơn.
+- `model` (`sonnet`) dùng cho tác vụ theo lịch, và cho trò chuyện khi bạn chưa chọn model.
 - `session_idle_hours` (6): im lặng quá lâu thì tự mở hội thoại mới, vì hội thoại dài tốn hạn mức hơn.
 
 Sửa tệp này xong cần chạy lại `./aura install`.

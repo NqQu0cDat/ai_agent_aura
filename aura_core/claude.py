@@ -25,6 +25,9 @@ ALLOWED_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "
                "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
                "__CF_USER_TEXT_ENCODING")
 AUTH_CACHE_SECONDS = 600
+# Các model nằm trong hạn mức gói Pro. Fable và biến thể [1m] tính vào usage credits,
+# và ở chế độ -p Claude Code tính tiền mà không hỏi, nên Aura không cho chọn.
+MODELS = {"haiku": "nhanh, nhẹ hạn mức nhất", "sonnet": "cân bằng, mặc định", "opus": "mạnh nhất, tốn hạn mức nhất"}
 
 
 class ClaudeError(Exception):
@@ -86,6 +89,13 @@ def check_subscription(status):
             "rồi `claude auth login`, và xem phần Xử lý lỗi trong HUONG-DAN.md.")
 
 
+def check_model(model):
+    if model not in MODELS and not re.fullmatch(r"claude-(haiku|sonnet|opus)-[0-9-]+", str(model)):
+        raise BillingGuardError(f"Model `{model}` không nằm trong hạn mức gói Pro nên Aura không dùng. "
+                                f"Chọn một trong: {', '.join(MODELS)}.")
+    return model
+
+
 def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=None,
                   json_schema=None):
     # Tên công cụ không kèm phạm vi, ví dụ "Edit(./notes/**)" thành "Edit".
@@ -93,7 +103,7 @@ def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=
     command = [claude_bin, "-p", "--output-format", "stream-json", "--verbose",
                "--setting-sources", "project", "--settings", str(CLAUDE_SETTINGS),
                "--strict-mcp-config", "--no-chrome", "--permission-mode", "dontAsk",
-               "--model", model or config["model"],
+               "--model", check_model(model or config["model"]),
                "--max-turns", str(max_turns or config["max_turns"]),
                "--tools", ",".join(names),
                "--allowedTools", ",".join(list(tools) + ["Skill"])]
@@ -139,14 +149,14 @@ class ClaudeRunner:
         self.config = config
         self.auth_checked = 0.0
 
-    def fetch_usage(self, timeout=45):
+    def fetch_usage(self, model=None, timeout=45):
         """Đọc hạn mức gói bằng lệnh cục bộ /usage: không gọi model nên không tốn hạn mức.
 
         Tài liệu ghi usage_report còn là thử nghiệm, nên thiếu trường nào thì bỏ qua trường đó.
         """
         claude_bin = find_claude()
         self._check_auth(claude_bin)
-        command = build_command(claude_bin, self.config, []) + ["--no-session-persistence"]
+        command = build_command(claude_bin, self.config, [], model=model) + ["--no-session-persistence"]
         try:
             done = subprocess.run(command, input="/usage", env=clean_env(claude_bin), cwd=str(ROOT), timeout=timeout,
                                   capture_output=True, encoding="utf-8", errors="replace")
@@ -159,7 +169,7 @@ class ClaudeRunner:
             except ValueError:
                 continue
             if isinstance(event, dict):
-                self._note_model(event)
+                self._note_model(event, model)
                 report = event.get("usage_report") or report
         rates = (report or {}).get("rate_limits") or {}
         if not isinstance(rates.get("limits"), list):
@@ -171,9 +181,10 @@ class ClaudeRunner:
         credits = rates.get("extra_usage") or {}
         self.store.set("usage_credits_warning", "1" if credits.get("is_enabled") else None)
 
-    def _note_model(self, event):
+    def _note_model(self, event, requested):
+        """Nhớ tên phiên bản thật đứng sau tên gọi tắt, ví dụ sonnet là claude-sonnet-5-6."""
         if event.get("type") == "system" and event.get("subtype") == "init" and event.get("model"):
-            self.store.set("model", event["model"])
+            self.store.set(f"model:{requested or self.config['model']}", event["model"])
 
     def _check_auth(self, claude_bin):
         if time.time() - self.auth_checked > AUTH_CACHE_SECONDS:
@@ -205,7 +216,7 @@ class ClaudeRunner:
             started, status = time.time(), "error"
             try:
                 result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"],
-                                       note_model=model is None)
+                                       model)
                 status = "ok"
                 return result
             except LimitError:
@@ -218,7 +229,7 @@ class ClaudeRunner:
             finally:
                 self.store.log_run(kind, status, time.time() - started)
 
-    def _execute(self, command, claude_bin, prompt, timeout, note_model=True):
+    def _execute(self, command, claude_bin, prompt, timeout, model=None):
         process = subprocess.Popen(command, env=clean_env(claude_bin), cwd=str(ROOT), text=True,
                                    encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -254,8 +265,7 @@ class ClaudeRunner:
                 kind = event.get("type")
                 if kind == "system" and event.get("subtype") == "init":
                     init_seen = True
-                    if note_model:
-                        self._note_model(event)
+                    self._note_model(event, model)
                     session = event.get("session_id")
                     if event.get("apiKeySource") != "none":
                         raise BillingGuardError("Đã dừng để tránh tính phí API: Claude Code báo đang dùng API key "
