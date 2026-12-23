@@ -649,6 +649,7 @@ function jobCard(j) {
   return el("article", "card", el("div", "in",
     el("div", "top", tint(el("div", "logo", (j.cong_ty || "?").replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), j.cong_ty || ""),
       node("div", node("h4", j.tieu_de || "Không có tên"), el("div", "sub", [j.cong_ty, j.dia_diem, salary(j)].filter(Boolean).join(" · ")), el("div", "sub", [j.trang, j.han_nop ? "Hạn nộp " + dayText(j.han_nop) : "Không ghi hạn nộp", j.cu ? "Từ lần tìm trước" : j.moi ? "Mới" : ""].filter(Boolean).join(" · "))), ring),
+    ...(j.xac_minh === false && j.bang_chung_con_mo ? [el("div", "sub", "Dấu hiệu tìm thấy: " + j.bang_chung_con_mo)] : []),
     tags, el("div", "acts", go, act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act(j.dau === "applied" ? "Đã nộp" : "Đánh dấu đã nộp", () => mark("applied"), j.dau === "applied"), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden")), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
 }
 function spark(d) {
@@ -680,11 +681,11 @@ function shown(items) {
   if (sheet === "deals") return items.filter(d => pill === "all" || (pill === "hit" ? d.hit && !d.expired : pill === "shop" ? ["shopee", "thu_cong"].includes(d.type) : d.type === pill));
   const q = query.trim().toLowerCase();
   return items.filter(j => (pill === "all" ? j.dau !== "hidden" : pill === "new" ? !j.cu && j.moi && j.dau !== "hidden" : j.dau === pill)
-    && (!picked.place.size || picked.place.has(j.dia_diem)) && (!picked.site.size || picked.site.has(j.trang))
+    && (!picked.place.size || j.noi.some(n => picked.place.has(n))) && (!picked.site.size || picked.site.has(j.trang))
     && (!q || [j.tieu_de, j.cong_ty, ...(j.ky_nang || [])].join(" ").toLowerCase().includes(q)));
 }
 function checks(title, key, field) {
-  const count = new Map(); for (const j of finds.jobs.items) if (j[field]) count.set(j[field], (count.get(j[field]) || 0) + 1);
+  const count = new Map(); for (const j of finds.jobs.items) for (const name of [j[field]].flat().filter(Boolean)) count.set(name, (count.get(name) || 0) + 1);
   return [node("h3", title), ...[...count].sort((a, b) => b[1] - a[1]).map(([name, n]) => {
     const box = node("input"); box.type = "checkbox"; box.checked = picked[key].has(name);
     box.addEventListener("change", () => { picked[key][box.checked ? "add" : "delete"](name); drawSheet(true); });
@@ -694,7 +695,7 @@ function checks(title, key, field) {
 function jobsAside() {
   const find = node("input"); find.type = "search"; find.placeholder = "Vị trí, công ty, kỹ năng"; find.value = query; find.setAttribute("aria-label", "Tìm trong danh sách việc");
   find.addEventListener("input", () => { query = find.value; drawSheet(true); });
-  const out = [node("div", node("h3", "Bộ lọc"), find, ...checks("Địa điểm", "place", "dia_diem"), ...checks("Trang tuyển dụng", "site", "trang"))];
+  const out = [node("div", node("h3", "Bộ lọc"), find, ...checks("Địa điểm", "place", "noi"), ...checks("Trang tuyển dụng", "site", "trang"))];
   const goal = node("div", node("h3", "Đang tìm"), node("ul", ...finds.jobs.wanted.map(w => node("li", w))));
   if (finds.jobs.missing.length) goal.append(node("h3", "Tiêu chí còn thiếu"), node("ul", ...finds.jobs.missing.map(w => node("li", w))));
   const wall = finds.jobs.blocked.length ? [node("div", node("h3", "Trang không cho đọc"), node("p", finds.jobs.blocked.join(", ") + " chặn công cụ tự động ở lần tìm gần nhất. Tin ở đó lấy từ kết quả tìm kiếm, bạn hãy mở tin gốc để xem còn tuyển không."))] : [];

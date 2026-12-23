@@ -81,6 +81,16 @@ class T(unittest.TestCase):
         self.assertIn("Chưa xác minh", tv.thong_bao([t], HS))
         self.assertIn("chưa xác minh", tv.bao_cao([t], [], HS, NGAY))
 
+    def test_tuoi_tin(self):
+        cu = dict(xac_minh=False, con_mo=None, han_nop=None)
+        qua_cu = ["tin quá cũ, không ghi hạn nộp"]
+        self.assertEqual(self.bo(tin(**cu, tuoi_ngay=454)), qua_cu)
+        self.assertEqual(self.bo(tin(**cu, bang_chung_con_mo="dấu hiệu mâu thuẫn: 1 ngày và 145 ngày")), qua_cu)
+        self.assertEqual(self.bo(tin(**cu, tuoi_ngay=5)), [])
+        self.assertEqual(self.bo(tin(**cu, tuoi_ngay=None)), [])
+        giu = tv.xu_ly([tin(**cu, tuoi_ngay=5, cong_ty="B", link="https://itviec.com/b"), tin()], HS, NGAY)[0]
+        self.assertEqual([t.get("xac_minh") for t in giu], [None, False])
+
     def tim(self, ra, ngay, *ds, bi_chan=()):
         ho_so = Path(ra, "hs.json")
         ho_so.write_text(json.dumps(HS), encoding="utf-8")

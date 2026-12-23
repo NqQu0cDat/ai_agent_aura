@@ -16,6 +16,7 @@ from datetime import date
 from urllib.parse import urlparse
 
 from .paths import ROOT
+from .store import fold
 
 SKILLS = ROOT / ".claude" / "skills"
 JOBS = SKILLS / "tim-viec"
@@ -43,6 +44,15 @@ def _link(url):
         return ""
 
 
+CITIES = {"Hồ Chí Minh": r"ho chi minh|hcm|sai gon", "Hà Nội": r"ha noi|hanoi", "Đà Nẵng": r"da nang|danang"}
+
+
+def cities(place):
+    """Tên thành phố để lọc: "TP.HCM (Tân Bình)" và "Hồ Chí Minh" là một nơi; một tin có thể ở nhiều nơi."""
+    text = fold(place)
+    return [name for name, pattern in CITIES.items() if re.search(pattern, text)] or ([place] if place else [])
+
+
 def marks(store):
     return json.loads(store.get("job_marks") or "{}")
 
@@ -56,6 +66,7 @@ def jobs(store, folder=JOBS):
         for job in rows:
             if isinstance(job, dict) and _link(job.get("link")):
                 found[job["link"]] = {**job, "cu": old, "dau": marked.get(job["link"], {}).get("mark", ""),
+                                      "noi": cities(job.get("dia_diem")),
                                       "trang": urlparse(job["link"]).hostname.replace("www.", "")}
     return {"date": latest.get("ngay"), "wanted": profile.get("vi_tri") or [], "blocked": [str(b) for b in latest.get("bi_chan") or []], "missing": profile.get("con_thieu") or [],
             "items": sorted(found.values(), key=lambda j: (j["cu"], -(j.get("diem") or 0)))}
@@ -69,7 +80,7 @@ def mark_job(store, link, mark, folder=JOBS):
     if job is None and link not in kept:
         raise FindError("Không còn tin này.")
     if mark:
-        kept[link] = {"mark": mark, "job": {k: v for k, v in (job or kept[link]["job"]).items() if k not in ("cu", "dau", "trang")}}
+        kept[link] = {"mark": mark, "job": {k: v for k, v in (job or kept[link]["job"]).items() if k not in ("cu", "dau", "noi", "trang")}}
     else:
         kept.pop(link, None)
     store.set("job_marks", json.dumps(kept, ensure_ascii=False))

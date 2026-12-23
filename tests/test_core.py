@@ -562,6 +562,10 @@ class FindsTests(Base):
             with self.assertRaises(finds.FindError):
                 finds.mark_job(self.store, link, mark, self.folder)
 
+    def test_cities(self):
+        self.assertEqual([finds.cities(p) for p in ("TP.HCM (Tân Bình)", "Hà Nội, Đà Nẵng", "Cần Thơ", None)],
+                         [["Hồ Chí Minh"], ["Hà Nội", "Đà Nẵng"], ["Cần Thơ"], []])
+
     def test_deals(self):
         folder = self.folder / "san-sale"
         shutil.copytree(finds.DEALS / "scripts", folder / "scripts")
