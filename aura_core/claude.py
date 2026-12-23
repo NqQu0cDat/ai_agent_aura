@@ -18,6 +18,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime
+from urllib.parse import urlparse
 
 from .paths import CLAUDE_SETTINGS, DATA, ROOT
 
@@ -52,6 +53,65 @@ class LimitError(ClaudeError):
 
 class SessionMissing(ClaudeError):
     pass
+
+
+class Cancelled(ClaudeError):
+    """Người dùng bấm dừng."""
+
+
+class Turn:
+    """Một lượt gọi Claude: chữ đang viết dở, việc đang làm, model thật và cách dừng nó."""
+
+    def __init__(self, conversation=None):
+        self.conversation = conversation
+        self.text = ""
+        self.activity = "Đang chờ tới lượt"
+        self.model = None
+        self.cancelled = threading.Event()
+        self.lock = threading.Lock()
+        self.process = None
+
+    def attach(self, process):
+        with self.lock:
+            self.process = process
+        if self.cancelled.is_set():
+            self.cancel()
+
+    def cancel(self):
+        self.cancelled.set()
+        with self.lock:
+            process = self.process
+        if process:
+            threading.Thread(target=stop_process, args=(process,), daemon=True).start()
+
+    def follow(self, event):
+        """Cập nhật từ một sự kiện stream-json của cuộc trò chuyện chính (bỏ qua subagent)."""
+        if event.get("parent_tool_use_id"):
+            return
+        if event.get("type") == "stream_event":
+            inner = event.get("event") or {}
+            delta = inner.get("delta") or {}
+            if inner.get("type") == "message_start":
+                self.text, self.activity = "", "Đang suy nghĩ"
+            elif inner.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
+                self.text += str(delta.get("text") or "")
+                self.activity = "Đang trả lời"
+        elif event.get("type") == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    self.activity = describe_tool(block.get("name"), block.get("input") or {})
+
+
+def describe_tool(name, data):
+    if name == "WebSearch":
+        return f"Đang tìm trên web: {str(data.get('query', ''))[:100]}"
+    if name == "WebFetch":
+        return f"Đang đọc trang {urlparse(str(data.get('url', ''))).hostname or 'web'}"
+    if name in ("Edit", "Write"):
+        return "Đang ghi vào ghi chú"
+    if name in ("Read", "Glob", "Grep"):
+        return "Đang xem tệp"
+    return "Đang dùng công cụ"
 
 
 def find_claude():
@@ -115,8 +175,27 @@ def check_model(model):
     return model
 
 
+def limit_fetch(tools, text):
+    """Đổi quyền WebFetch chung thành chỉ những tên miền có link trong `text`.
+
+    Claude đọc được notes/. Nếu nó mở được mọi trang thì một trang độc hại có thể dụ nó nhét ghi chú
+    vào địa chỉ của trang khác. Tìm kiếm web vẫn dùng được bình thường.
+    """
+    hosts = []
+    for url in re.findall(r"https?://[^\s<>\"'\])]+", text, re.I):
+        try:
+            host = urlparse(url).hostname or ""
+        except ValueError:
+            continue
+        host = host[4:] if host.startswith("www.") else host
+        if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host) and host not in hosts:
+            hosts.append(host)
+    rules = [f"WebFetch(domain:{p}{h})" for h in hosts[-20:] for p in ("", "www.")]
+    return [t for t in tools if t != "WebFetch"] + (rules if "WebFetch" in tools else [])
+
+
 def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=None,
-                  json_schema=None):
+                  json_schema=None, system=None, stream=False):
     # Tên công cụ không kèm phạm vi, ví dụ "Edit(./notes/**)" thành "Edit".
     names = list(dict.fromkeys([re.sub(r"\(.*", "", t) for t in tools] + ["Skill"]))
     command = [claude_bin, "-p", "--output-format", "stream-json", "--verbose",
@@ -130,6 +209,10 @@ def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=
         command += ["--resume", resume]
     if json_schema:
         command += ["--json-schema", json_schema]
+    if system:
+        command += ["--append-system-prompt", system]
+    if stream:
+        command.append("--include-partial-messages")
     return command
 
 
@@ -138,6 +221,18 @@ def _kill(process, sig=signal.SIGTERM):
         os.killpg(process.pid, sig)
     except (ProcessLookupError, PermissionError):
         pass
+
+
+def stop_process(process):
+    """SIGINT để Claude Code kết thúc lượt gọn gàng, rồi mạnh dần nếu nó không dừng."""
+    for sig, wait in ((signal.SIGINT, 3), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        if process.poll() is not None:
+            return
+        _kill(process, sig)
+        try:
+            return process.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _reset_text(epoch):
@@ -167,7 +262,6 @@ class ClaudeRunner:
         self.store = store
         self.config = config
         self.auth_checked = 0.0
-        self.last_model = None  # model thật của lượt chạy gần nhất, do Claude Code báo
 
     def fetch_usage(self, timeout=45):
         """Đọc hạn mức gói bằng lệnh cục bộ /usage: không gọi model nên không tốn hạn mức.
@@ -216,22 +310,32 @@ class ClaudeRunner:
             raise LimitError("Đã đạt giới hạn số lượt Claude chạy theo lịch mỗi ngày trong config/aura.json.")
 
     def run(self, prompt, kind="chat", tools=None, resume=None, model=None, max_turns=None, timeout=None,
-            json_schema=None):
-        """Trả về (câu trả lời, mã phiên). Mỗi lúc chỉ có một lượt gọi, kể cả giữa nhiều tiến trình."""
+            json_schema=None, system=None, turn=None):
+        """Trả về (câu trả lời, mã phiên).
+
+        Có hai làn, mỗi làn một lượt gọi một lúc, kể cả giữa nhiều tiến trình: trò chuyện, và việc nền.
+        Nhờ vậy một tác vụ dài không chặn trò chuyện, mà không bao giờ có quá hai lượt cùng chạy.
+        """
         DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with open(DATA / "claude.lock", "w") as lock:
+        streaming, turn = turn is not None, turn or Turn()
+        with open(DATA / ("chat.lock" if kind == "chat" else "claude.lock"), "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            if turn.cancelled.is_set():
+                raise Cancelled("Đã dừng.")
             self._check_limits(kind)
             claude_bin = find_claude()
             self._check_auth(claude_bin)
             command = build_command(claude_bin, self.config,
                                     self.config["chat_tools"] if tools is None else tools,
-                                    resume, model, max_turns, json_schema)
+                                    resume, model, max_turns, json_schema, system, streaming)
             started, status = time.time(), "error"
             try:
-                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"])
+                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"], turn)
                 status = "ok"
                 return result
+            except Cancelled:
+                status = "cancelled"
+                raise
             except LimitError:
                 status = "limit"
                 raise
@@ -242,7 +346,7 @@ class ClaudeRunner:
             finally:
                 self.store.log_run(kind, status, time.time() - started)
 
-    def _execute(self, command, claude_bin, prompt, timeout):
+    def _execute(self, command, claude_bin, prompt, timeout, turn):
         process = subprocess.Popen(command, env=clean_env(claude_bin), cwd=str(ROOT), text=True,
                                    encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -250,11 +354,10 @@ class ClaudeRunner:
 
         def expire():
             timed_out.set()
-            _kill(process)
-            time.sleep(5)
-            if process.poll() is None:
-                _kill(process, signal.SIGKILL)
+            stop_process(process)
 
+        turn.activity = "Đang khởi động"
+        turn.attach(process)
         timer = threading.Timer(timeout, expire)
         timer.daemon = True
         timer.start()
@@ -276,9 +379,10 @@ class ClaudeRunner:
                 if not isinstance(event, dict):
                     continue
                 kind = event.get("type")
+                turn.follow(event)
                 if kind == "system" and event.get("subtype") == "init":
                     init_seen = True
-                    self.last_model = event.get("model")
+                    turn.model = event.get("model")
                     session = event.get("session_id")
                     if event.get("apiKeySource") != "none":
                         raise BillingGuardError("Đã dừng để tránh tính phí API: Claude Code báo đang dùng API key "
@@ -308,6 +412,8 @@ class ClaudeRunner:
             if not reader.is_alive():
                 process.stderr.close()
 
+        if turn.cancelled.is_set():
+            raise Cancelled("Đã dừng.")
         if timed_out.is_set():
             raise ClaudeError(f"Claude chạy quá {timeout} giây nên đã bị dừng.")
         text = str((result or {}).get("result") or "").strip()

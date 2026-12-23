@@ -34,6 +34,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px 
 .notice { border-left:3px solid var(--accent); }
 .msg small { display:block; color:var(--muted); font-size:12px; }
 .msg a { color:var(--accent); }
+.md { white-space:normal; } .md > :first-child { margin-top:0; } .md > p:last-of-type { margin-bottom:4px; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md .scroll { margin:0 0 10px; }
+.md h1, .md h2, .md h3, .md h4 { margin:16px 0 6px; line-height:1.3; font-size:15px; } .md h1 { font-size:19px; } .md h2 { font-size:17px; }
+.md ul, .md ol { padding-left:22px; } .md li { margin:3px 0; } .md li > p { margin:0; } .md li > ul, .md li > ol { margin:3px 0; }
+.md code { font:13px/1.5 ui-monospace, Menlo, monospace; background:var(--hover); border-radius:5px; padding:1px 5px; }
+.md pre { background:var(--hover); border-radius:9px; padding:10px 12px; overflow-x:auto; overflow-wrap:normal; } .md pre code { padding:0; background:none; white-space:pre; }
+.md blockquote { border-left:3px solid var(--line); padding-left:12px; color:var(--muted); } .md hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
+.md .scroll { overflow-x:auto; } .md table { border-collapse:collapse; font-size:14px; overflow-wrap:normal; } .md th, .md td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; } .md th { background:var(--hover); font-weight:600; }
+#step { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+#step::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity:.25; } }
 #busy { padding:0 16px 8px; color:var(--muted); min-height:30px; }
 form { position:relative; margin:0 16px 8px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 10px 8px; }
 form:focus-within { border-color:var(--accent); }
@@ -53,7 +64,7 @@ form textarea:focus-visible { outline:none; }
 #menuModel svg { flex:none; width:15px; height:15px; color:var(--accent); }
 #menuModel hr { border:0; border-top:1px solid var(--line); margin:6px 8px; }
 #menuModel h3 { margin:8px 10px 2px; font-size:12px; font-weight:600; color:var(--muted); }
-@media (prefers-reduced-motion: reduce) { #model svg { transition:none; } }
+@media (prefers-reduced-motion: reduce) { #model svg { transition:none; } #step::before { animation:none; } }
 #usage { display:flex; flex-wrap:wrap; gap:4px 18px; padding:0 22px 12px; min-height:30px; font-size:12px; color:var(--muted); }
 #usage span { display:inline-flex; align-items:center; gap:6px; }
 #usage i { width:56px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
@@ -75,7 +86,7 @@ form textarea:focus-visible { outline:none; }
 <div id="busy"></div>
 <form id="form">
 <textarea id="text" rows="2" placeholder="Nhắn cho Aura" aria-label="Tin nhắn"></textarea>
-<div id="bar"><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button id="send">Gửi</button></div>
+<div id="bar"><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button type="button" id="stop" hidden>Dừng</button><button id="send">Gửi</button></div>
 <div id="menuModel" role="menu" aria-label="Chọn model" hidden></div>
 </form>
 <div id="usage" aria-label="Hạn mức gói"></div>
@@ -96,11 +107,100 @@ function addText(parent, text) {
     } else parent.append(part);
   }
 }
+function node(tag, ...children) { const n = document.createElement(tag); n.append(...children); return n; }
+function link(url, ...label) {
+  const a = node("a", ...label);
+  a.href = url; a.target = "_blank"; a.rel = "noreferrer"; return a;
+}
+// Markdown: chỉ dựng phần tử bằng createElement và văn bản, không bao giờ chèn HTML từ câu trả lời.
+const INLINE = /`([^`\n]+)`|!?\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)|\*\*(?=\S)([^\n]*?\S)\*\*|~~(?=\S)([^\n]*?\S)~~|(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]*[^\s_])_(?![\p{L}\p{N}_])|(https?:\/\/[^\s<>"')\]*]+)/gu;
+function inline(text) {
+  const out = []; let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    out.push(text.slice(at, m.index)); at = m.index + m[0].length;
+    if (m[1] !== undefined) out.push(node("code", m[1]));
+    else if (m[3]) out.push(link(m[3], ...(m[2] ? inline(m[2].replace(/https?:\/\//g, "")) : [m[3]])));
+    else if (m[4]) out.push(node("strong", ...inline(m[4])));
+    else if (m[5]) out.push(node("s", ...inline(m[5])));
+    else if (m[6] || m[7]) out.push(node("em", ...inline(m[6] || m[7])));
+    else { const url = m[8].replace(/[.,;:!?]+$/, ""); out.push(link(url, url), m[8].slice(url.length)); }
+  }
+  out.push(text.slice(at));
+  return out.filter(x => x !== "");
+}
+const ITEM = /^( *)([-*+]|\d{1,9}[.)])( +|$)(.*)$/, RULE = /^ {0,3}([-*_])( *\1){2,} *$/, FENCE = /^ *(```+|~~~+)/;
+const DIVIDER = /^ *\|? *:?-+:? *(\| *:?-+:? *)*\|? *$/;
+const cells = row => row.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+const isTable = (lines, i) => lines[i].includes("|") && i + 1 < lines.length && lines[i + 1].includes("-") && DIVIDER.test(lines[i + 1]) && cells(lines[i]).length === cells(lines[i + 1]).length;
+function blocks(lines, depth = 0) {
+  const out = []; let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]; let m;
+    if (!line.trim()) { i++; continue; }
+    if (m = line.match(FENCE)) {
+      const code = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(m[1])) code.push(lines[i++]);
+      i++; out.push(node("pre", node("code", code.join("\n"))));
+    } else if (m = line.match(/^ {0,3}(#{1,6}) +(.*?)[ #]*$/)) { out.push(node("h" + Math.min(4, m[1].length), ...inline(m[2]))); i++; }
+    else if (RULE.test(line)) { out.push(node("hr")); i++; }
+    else if (isTable(lines, i)) {
+      const width = cells(line).length, body = node("tbody"), head = node("tr", ...cells(line).map(c => node("th", ...inline(c))));
+      for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) {
+        const row = cells(lines[i]);
+        body.append(node("tr", ...Array.from({ length: width }, (_, k) => node("td", ...inline(row[k] || "")))));
+      }
+      const box = node("div", node("table", node("thead", head), body)); box.className = "scroll"; out.push(box);
+    } else if (/^ {0,3}>/.test(line) && depth < 8) {
+      const inner = [];
+      while (i < lines.length && /^ {0,3}>/.test(lines[i])) inner.push(lines[i++].replace(/^ *> ?/, ""));
+      out.push(node("blockquote", ...blocks(inner, depth + 1)));
+    } else if ((m = line.match(ITEM)) && depth < 8) {
+      const base = m[1].length, ordered = /\d/.test(m[2]), list = node(ordered ? "ol" : "ul");
+      if (ordered) list.start = parseInt(m[2]);
+      while (i < lines.length) {
+        const item = lines[i].match(ITEM);
+        if (!item || item[1].length > base + 1 || item[1].length < base || /\d/.test(item[2]) !== ordered || RULE.test(lines[i])) break;
+        const inner = [item[4]]; i++;
+        while (i < lines.length) {
+          const indent = lines[i].search(/\S/);
+          if (indent < 0) { const next = lines.slice(i, i + 3).find(l => l.trim()); if (!next || next.search(/\S/) <= base + 1) break; inner.push(""); }
+          else if (indent <= base + 1) break;
+          else inner.push(lines[i].slice(Math.min(indent, base + item[2].length + 1)));
+          i++;
+        }
+        list.append(node("li", ...blocks(inner, depth + 1)));
+        while (i < lines.length && !lines[i].trim() && (lines.slice(i, i + 3).find(l => l.trim()) || "").match(ITEM)) i++;
+      }
+      out.push(list);
+    } else {
+      const p = node("p", ...inline(line.trim())); i++;
+      while (i < lines.length && lines[i].trim() && !FENCE.test(lines[i]) && !/^ {0,3}(#{1,6} |>)/.test(lines[i]) && !ITEM.test(lines[i]) && !RULE.test(lines[i]) && !isTable(lines, i)) p.append(node("br"), ...inline(lines[i++].trim()));
+      out.push(p);
+    }
+  }
+  return out;
+}
+function markdown(text) { const box = node("div", ...blocks(text.replace(/\t/g, "    ").split(/\r?\n/))); box.className = "md"; return box; }
+let liveText = null, fast = 0;
+function showLive(live) {
+  // Bong bóng trả lời dở, luôn nằm cuối; bị thay bằng tin thật khi Claude viết xong.
+  let box = $("live");
+  $("stop").hidden = !live;
+  if (!live) { if (box) box.remove(); liveText = null; return; }
+  if (!box) {
+    box = node("div", node("div"), node("div")); box.id = "live"; box.className = "msg assistant"; box.setAttribute("aria-live", "off");
+    box.lastChild.id = "step"; liveText = null;
+  }
+  if (box !== $("log").lastChild) $("log").append(box);
+  if (live.text !== liveText) { box.firstChild.replaceWith(markdown(live.text)); liveText = live.text; }
+  if ($("step").textContent !== live.activity) $("step").textContent = live.activity;
+}
 function show(m) {
   const box = document.createElement("div"), meta = document.createElement("small");
   box.className = "msg " + m.role;
   meta.textContent = new Date(m.ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " · " + (sources[m.source] || m.source) + (m.model ? " · " + m.model : "");
-  addText(box, m.text); box.append(meta); $("log").append(box);
+  if (m.role === "assistant" && m.source === "mac" && typeof view === "number") box.append(markdown(m.text)); else addText(box, m.text);
+  box.append(meta); $("log").append(box);
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Aura": "1" }, body: JSON.stringify(body) });
@@ -108,7 +208,7 @@ async function post(path, body) {
   return r.json();
 }
 function open(next) {
-  view = next; last = 0;
+  view = next; last = 0; showLive(null);
   $("log").replaceChildren(); $("busy").textContent = "";
   if (innerWidth <= 700) document.body.classList.add("closed");
   heading(); poll(); $("text").focus();
@@ -243,9 +343,11 @@ async function poll() {
     if (asked !== null) {
       const log = $("log"), atEnd = !after || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
       for (const m of s.messages) { show(m); last = m.id; }
-      if (s.messages.length && atEnd) log.scrollTop = log.scrollHeight;
+      showLive(s.live);
+      if ((s.messages.length || s.live) && atEnd) log.scrollTop = log.scrollHeight;
+      if (s.live) { clearTimeout(fast); fast = setTimeout(poll, 400); }
     }
-    $("busy").textContent = asked !== null && s.busy ? "Aura đang làm…" : "";
+    $("busy").textContent = asked !== null && s.busy && !s.live ? "Aura đang làm…" : "";
     showTasks(s); showUsage(s.usage);
   } catch { $("busy").textContent = "Mất kết nối với Aura. Kiểm tra bằng ./aura status"; }
 }
@@ -261,7 +363,7 @@ async function trySend(text) {
       if (next === view) poll(); else open(next);
     }
     return true;
-  } catch { $("busy").textContent = "Chưa gửi được, hãy thử lại."; return false; }
+  } catch (e) { $("busy").textContent = e.status === 413 ? "Tin nhắn dài quá 100.000 ký tự nên chưa gửi. Hãy chia nhỏ ra." : "Chưa gửi được, hãy thử lại."; return false; }
   finally { sending = false; }
 }
 $("form").addEventListener("submit", async e => {
@@ -272,6 +374,10 @@ $("form").addEventListener("submit", async e => {
 $("text").addEventListener("keydown", e => {
   // isComposing: Enter khi đang gõ dấu tiếng Việt không được gửi tin.
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("form").requestSubmit(); }
+});
+$("stop").addEventListener("click", async () => {
+  try { await post("/api/stop", { conversation: typeof view === "number" ? view : null }); poll(); }
+  catch { $("busy").textContent = "Chưa dừng được, hãy thử lại."; }
 });
 $("new").addEventListener("click", () => open(null));
 $("activity").addEventListener("click", () => open("activity"));

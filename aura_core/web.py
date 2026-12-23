@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import tasks as task_module
+from .app import MAX_TEXT, TOO_LONG
 
 PAGE = Path(__file__).with_name("app.html")
 CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"
@@ -56,9 +57,10 @@ def make_server(app, port):
                     tasks = []
                 app.web_seen = time.time()
                 # Đọc trạng thái bận trước tin nhắn để không báo xong khi câu trả lời chưa kịp hiện.
+                live = app.live(conversation)
                 busy = app.pending[conversation] > 0 if conversation else bool(app.running)
                 return self._send(200, {"messages": app.store.messages_after(after, conversation), "tasks": tasks,
-                                        "busy": busy, "status": app.status_text(), "usage": app.usage()})
+                                        "live": live, "busy": busy, "status": app.status_text(), "usage": app.usage()})
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
@@ -66,7 +68,7 @@ def make_server(app, port):
                 return self._send(403, {"error": "forbidden"})
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                if not 0 < length <= 65536:
+                if not 0 < length <= 1_000_000:
                     raise ValueError
                 body = json.loads(self.rfile.read(length))
                 conversation, text = body.get("conversation"), body.get("text", "")
@@ -76,6 +78,10 @@ def make_server(app, port):
                 return self._send(400, {"error": "body"})
             if conversation is not None and not app.store.conversation(conversation):
                 return self._send(404, {"error": "conversation"})
+            if self.path == "/api/stop":
+                return self._send(200, {"stopped": app.cancel(lambda turn: turn.conversation == conversation)})
+            if self.path == "/api/send" and len(text.strip()) > MAX_TEXT:
+                return self._send(413, {"error": TOO_LONG})
             if self.path == "/api/send" and text.strip():
                 return self._send(200, {"conversation": app.handle_text(text, "mac", conversation)})
             if self.path == "/api/model" and app.set_model(text):

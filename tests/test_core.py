@@ -22,7 +22,7 @@ os.environ["HOME"] = str(TMP)
 os.environ["AURA_CLAUDE_BIN"] = str(Path(__file__).with_name("fake_claude.py"))
 
 from aura_core import __main__ as cli, app as app_module, claude, paths, tasks  # noqa: E402
-from aura_core.notify import Telegram, TelegramError, split_text  # noqa: E402
+from aura_core.notify import Telegram, TelegramError, plain, split_text  # noqa: E402
 from aura_core.store import Store  # noqa: E402
 from aura_core.web import make_server  # noqa: E402
 
@@ -36,6 +36,10 @@ def mode(name):
 
 def calls():
     return [json.loads(x) for x in (TMP / "calls.jsonl").read_text().splitlines()]
+
+
+def state_live(request, conversation):
+    return json.loads(request("GET", f"/api/state?conversation={conversation}")[1])["live"]
 
 
 class FakeTelegram(Telegram):
@@ -67,6 +71,7 @@ class ClaudeTests(Base):
         self.assertNotIn("--bare", argv)
         self.assertNotIn("chào bạn", argv)
         self.assertEqual(argv[argv.index("--tools") + 1], "Read,Glob,Grep,WebSearch,WebFetch,Edit,Write,Skill")
+        self.assertNotIn("--include-partial-messages", argv)
 
     def test_api_key_login_blocked_before_run(self):
         for name in ("apikey", "loggedout"):
@@ -141,6 +146,72 @@ class AppTests(Base):
     def drain(self):
         while not self.app.jobs.empty():
             self.app.jobs.get()()
+
+    def wait(self, check, seconds=8):
+        for _ in range(int(seconds / 0.05)):
+            if check():
+                return
+            time.sleep(0.05)
+        self.fail("chờ quá lâu")
+
+    def test_stream_and_stop(self):
+        mode("stream")
+        (TMP / "wait").touch()
+        self.addCleanup((TMP / "wait").unlink)
+        conversation = self.app.handle_text("tìm vé", "mac")
+        self.assertEqual(self.app.live(conversation)["activity"], "Đang chờ tới lượt")
+        threading.Thread(target=self.drain, daemon=True).start()
+        self.wait(lambda: "tìm trên web: giá vé" in self.app.live(conversation)["activity"])
+        self.wait(lambda: self.app.live(conversation)["text"] == "**Xin** chào")
+        self.assertIsNone(self.app.live(None))
+        started = time.time()
+        self.app.handle_text("/huy", "telegram")
+        self.wait(lambda: self.app.live(conversation) is None)
+        self.assertLess(time.time() - started, 5)
+        self.wait(lambda: len(self.store.messages_after(0, conversation)) == 2)
+        self.assertEqual(self.store.messages_after(0, conversation)[-1]["text"], "**Xin** chào\n\n(Đã dừng)")
+        self.app.handle_text("/huy", "telegram")
+        self.assertIn("Không có việc", self.telegram.sent[-1])
+        count = len(calls())
+        self.app.handle_text("chưa chạy", "mac", conversation)
+        self.app.cancel()
+        self.drain()
+        self.assertEqual(len(calls()), count)
+        self.assertEqual(self.store.messages_after(0, conversation)[-1]["text"], "(Đã dừng)")
+
+    def test_long_task_does_not_block_chat(self):
+        mode("slow")
+        task = {"id": "t", "name": "Dài", "type": "claude", "prompt_file": "prompts/ban-tin-sang.md", "notify": []}
+        self.app.start_task(task)
+        threading.Thread(target=self.app.task_jobs.get(), daemon=True).start()
+        self.wait(lambda: self.app.live(None)["activity"] == "Đang khởi động" and len(calls()) == 2)
+        time.sleep(0.3)
+        mode("ok")
+        conversation = self.app.handle_text("chào", "mac")
+        self.drain()
+        self.assertEqual(self.store.messages_after(0, conversation)[-1]["text"], "trả lời: chào")
+        self.assertTrue(self.app.running)
+        self.app.cancel(lambda turn: turn.conversation is None)
+        self.wait(lambda: not self.app.running)
+        self.assertIn("Đã dừng theo yêu cầu", self.store.messages_after(0)[-1]["text"])
+
+    def test_long_message_and_web_permission(self):
+        text = "á" * 60_000
+        conversation = self.app.handle_text(text, "mac")
+        self.drain()
+        self.assertEqual(self.store.messages_after(0, conversation)[-1]["text"], "trả lời: " + text)
+        self.app.handle_text("a" * 100_001, "telegram")
+        self.assertIn("100.000 ký tự", self.telegram.sent[-1])
+        argv = calls()[-1]["argv"]
+        self.assertNotIn("WebFetch", " ".join(argv))
+        self.assertIn("--append-system-prompt", argv)
+        self.update("đọc https://www.Vexere.com/ve?a=1, rồi http://localhost:8765/x và https://a.vn")
+        self.drain()
+        argv = calls()[-1]["argv"]
+        allowed = argv[argv.index("--allowedTools") + 1].split(",")
+        self.assertEqual([t for t in allowed if t.startswith("WebFetch")],
+                         [f"WebFetch(domain:{h})" for h in ("vexere.com", "www.vexere.com", "a.vn", "www.a.vn")])
+        self.assertNotIn("--append-system-prompt", argv)
 
     def update(self, text, chat=42, sender=42, kind="private"):
         self.app.handle_update({"message": {"text": text, "chat": {"id": chat, "type": kind}, "from": {"id": sender}}})
@@ -252,12 +323,31 @@ class AppTests(Base):
         db.close()
         for _ in range(2):
             store = Store(path)
+            (copy,) = (path.parent / "backup").iterdir()
+            self.assertEqual(copy.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(sqlite3.connect(copy).execute("SELECT COUNT(*) FROM messages").fetchone()[0], 3)
             (only,) = store.conversations()
             self.assertEqual((only["title"], only["updated"]), ("chào", 2))
             self.assertEqual(store.conversation(only["id"])["session_id"], "cu")
             self.assertEqual([m["text"] for m in store.messages_after(0, only["id"])], ["chào", "ừ"])
             self.assertEqual([m["text"] for m in store.messages_after(0)], ["tin"])
             self.assertEqual(store.get("telegram_offset"), "9")
+
+    def test_failed_upgrade_keeps_data(self):
+        path = Path(tempfile.mkdtemp(dir=TMP)) / "old.db"
+        db = sqlite3.connect(path)
+        db.executescript("CREATE TABLE messages(id INTEGER PRIMARY KEY, ts REAL, role TEXT, source TEXT, text TEXT);"
+                         "INSERT INTO messages(role, text) VALUES('user', 'chào');")
+        before = db.execute("SELECT sql FROM sqlite_master").fetchall()
+        with mock.patch.object(Store, "set_session", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                Store(path)
+        self.assertEqual(db.execute("SELECT sql FROM sqlite_master").fetchall(), before)
+        self.assertEqual(len(Store(path).conversations()), 1)
+        db.execute("PRAGMA user_version=99")
+        with self.assertRaises(SystemExit):
+            Store(path)
+        db.close()
 
     def test_tick_runs_once_and_pause(self):
         task = tasks.validate({"id": "t", "type": "command", "enabled": True, "notify": ["telegram"],
@@ -308,7 +398,12 @@ class AppTests(Base):
         about = json.dumps({"conversation": conversation, "text": "Tên mới"})
         self.assertEqual(status, 200)
         self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 409)
+        self.assertEqual(state_live(request, conversation)["activity"], "Đang chờ tới lượt")
+        self.assertEqual(request("POST", "/api/stop", about)[0], 403)
+        long = json.dumps({"text": "a" * 100_001})
+        self.assertEqual(request("POST", "/api/send", long, **{"X-Aura": "1"})[0], 413)
         self.drain()
+        self.assertIsNone(state_live(request, conversation))
         state = json.loads(request("GET", f"/api/state?after=0&conversation={conversation}")[1])
         self.assertEqual([m["text"] for m in state["messages"]], ["chào", "trả lời: chào"])
         self.assertFalse(state["busy"])
@@ -387,6 +482,10 @@ class MiscTests(unittest.TestCase):
     def test_split(self):
         self.assertEqual("".join(split_text("a" * 5000)), "a" * 5000)
         self.assertTrue(all(len(p) <= 2000 for p in split_text("dòng\n" * 1500)))
+
+    def test_plain(self):
+        self.assertEqual(plain("## Giá\n**Vé** 2*3*4 [Vexere](https://a.vn/x)\n```\n# **giữ**\n```\n- a"),
+                         "Giá\nVé 2*3*4 Vexere: https://a.vn/x\n```\n# **giữ**\n```\n- a")
 
     def test_secrets_private(self):
         paths.save_secrets({"telegram_token": "x"})

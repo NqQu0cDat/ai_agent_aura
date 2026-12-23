@@ -39,6 +39,23 @@ if prompt == "/usage":
 if mode == "initkey":
     time.sleep(3)
     (here / "leaked").write_text("đã chạy tiếp")
+if mode == "stream":
+    def delta(text):
+        out(type="stream_event", parent_tool_use_id=None,
+            event={"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}})
+    answer = (here / "answer.md").read_text("utf-8") if (here / "answer.md").exists() else "**Xin** chào"
+    out(type="stream_event", parent_tool_use_id=None, event={"type": "message_start"})
+    out(type="assistant", parent_tool_use_id=None,
+        message={"content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "giá vé"}}]})
+    time.sleep(0.5)
+    out(type="stream_event", parent_tool_use_id=None, event={"type": "message_start"})
+    for i in range(0, len(answer), 40):
+        delta(answer[i:i + 40])
+        time.sleep(0.05)
+    if (here / "wait").exists():
+        time.sleep(30)
+    out(type="result", subtype="success", is_error=False, session_id="s1", result=answer)
+    sys.exit()
 if mode == "slow":
     time.sleep(30)
 if mode == "limit":

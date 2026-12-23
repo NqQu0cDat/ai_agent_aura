@@ -1,4 +1,5 @@
 """Lưu hội thoại, nhật ký chạy và trạng thái bằng SQLite."""
+import os
 import sqlite3
 import threading
 import time
@@ -7,6 +8,7 @@ from datetime import datetime
 
 from .paths import DATA
 
+VERSION = 1  # tăng lên mỗi khi đổi cấu trúc bảng; Aura sao lưu trước khi nâng cấp
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, role TEXT, source TEXT, text TEXT);
@@ -36,36 +38,64 @@ class Store:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None, timeout=30)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript(SCHEMA)
         self.db.create_function("fold", 1, fold)
-        self._migrate()
-        if "model" not in {r["name"] for r in self._run("PRAGMA table_info(messages)")}:
-            self._run("ALTER TABLE messages ADD COLUMN model TEXT")
+        found = self._version()
+        if found > VERSION:
+            raise SystemExit(f"{path} do bản Aura mới hơn tạo ra. Hãy cập nhật Aura rồi chạy lại.")
+        if found < VERSION:
+            if self._run("SELECT 1 FROM sqlite_master WHERE type='table'"):
+                self._backup(path, found)
+            self._upgrade()
+
+    def _version(self):
+        return self._run("PRAGMA user_version")[0][0]
+
+    def _backup(self, path, version):
+        folder = path.parent / "backup"
+        folder.mkdir(exist_ok=True, mode=0o700)
+        target = folder / f"{path.stem}-v{version}-{datetime.now():%Y%m%d-%H%M%S-%f}.db"
+        os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        copy = sqlite3.connect(str(target))
+        try:
+            self.db.backup(copy)
+        finally:
+            copy.close()
+
+    def _upgrade(self):
+        """Mọi thay đổi nằm trong một giao dịch: lỗi giữa chừng thì cơ sở dữ liệu giữ nguyên như cũ."""
+        with self.lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                if self._version() < VERSION:  # tiến trình khác có thể vừa nâng cấp xong
+                    for statement in filter(str.strip, SCHEMA.split(";")):
+                        self.db.execute(statement)
+                    self._split_conversations()
+                    if "model" not in {r["name"] for r in self._run("PRAGMA table_info(messages)")}:
+                        self._run("ALTER TABLE messages ADD COLUMN model TEXT")
+                    self._run("CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id)")
+                    self._run(f"PRAGMA user_version={VERSION}")
+                self.db.execute("COMMIT")
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
 
     def _run(self, sql, args=()):
         with self.lock:
             return self.db.execute(sql, args).fetchall()
 
-    def _migrate(self):
+    def _split_conversations(self):
         """Bản đầu chưa tách hội thoại: gom tin nhắn cũ vào một hội thoại."""
         if "conversation_id" in {r["name"] for r in self._run("PRAGMA table_info(messages)")}:
             return
-        with self.lock:
-            self.db.execute("BEGIN IMMEDIATE")
-            try:
-                self.db.execute("ALTER TABLE messages ADD COLUMN conversation_id INTEGER")
-                first = self._run("SELECT text FROM messages WHERE role='user' AND text NOT LIKE '/%' ORDER BY id")
-                if first:
-                    updated = self._run("SELECT MAX(ts) t FROM messages WHERE role<>'notice'")[0]["t"]
-                    conversation = self.create_conversation(first[0]["text"], updated)
-                    self.set_session(conversation, self.get("session_id"))
-                    self._run("UPDATE messages SET conversation_id=? WHERE role<>'notice'", (conversation,))
-                    self.set("conversation_id", conversation)
-                self._run("DELETE FROM state WHERE key IN ('session_id', 'session_ts')")
-                self.db.execute("COMMIT")
-            except BaseException:
-                self.db.execute("ROLLBACK")
-                raise
+        self.db.execute("ALTER TABLE messages ADD COLUMN conversation_id INTEGER")
+        first = self._run("SELECT text FROM messages WHERE role='user' AND text NOT LIKE '/%' ORDER BY id")
+        if first:
+            updated = self._run("SELECT MAX(ts) t FROM messages WHERE role<>'notice'")[0]["t"]
+            conversation = self.create_conversation(first[0]["text"], updated)
+            self.set_session(conversation, self.get("session_id"))
+            self._run("UPDATE messages SET conversation_id=? WHERE role<>'notice'", (conversation,))
+            self.set("conversation_id", conversation)
+        self._run("DELETE FROM state WHERE key IN ('session_id', 'session_ts')")
 
     # Hội thoại. Tin có conversation_id NULL là hoạt động chung: thông báo tác vụ và lệnh /...
     def create_conversation(self, first_text, updated=None):

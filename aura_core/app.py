@@ -12,15 +12,21 @@ from collections import Counter
 from datetime import datetime
 
 from . import tasks as task_module
-from .claude import MODELS, ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude, find_model, model_name
-from .notify import Telegram, TelegramError, notify_mac
+from .claude import (MODELS, Cancelled, ClaudeError, ClaudeRunner, SessionMissing, Turn, clean_env, find_claude, find_model,
+                     limit_fetch, model_name)
+from .notify import Telegram, TelegramError, notify_mac, plain
 from .paths import DATA, ROOT, load_config, load_secrets
 from .store import Store
 
 log = logging.getLogger("aura")
 NOTHING_NEW = "KHONG_CO_GI_MOI"
+MAX_TEXT = 100_000
+TOO_LONG = f"Tin nhắn dài quá {MAX_TEXT:,} ký tự nên Aura chưa gửi. Hãy chia nhỏ ra.".replace(",", ".")
+IN_APP = ("Câu trả lời này hiện trong app trên Mac, nơi đọc được Markdown: được dùng tiêu đề, danh sách, bảng, "
+          "khối mã và link khi chúng giúp dễ đọc hơn. Vẫn trả lời ngắn gọn.")
 HELP = """Cứ nhắn bình thường để trò chuyện. Các lệnh:
 /moi  bắt đầu hội thoại mới (đỡ tốn hạn mức)
+/huy  dừng việc Claude đang làm
 /viec  xem các tác vụ theo lịch
 /chay <id>  chạy ngay một tác vụ
 /dung  tạm dừng mọi tác vụ theo lịch
@@ -39,7 +45,10 @@ class App:
             if secrets.get("telegram_token") and secrets.get("telegram_chat_id"):
                 telegram = Telegram(secrets["telegram_token"], secrets["telegram_chat_id"])
         self.telegram = telegram
-        self.jobs = queue.Queue()
+        self.jobs = queue.Queue()  # trò chuyện
+        self.task_jobs = queue.Queue()  # tác vụ gọi Claude, chạy ở làn riêng
+        self.turns = []  # các lượt đang chờ hoặc đang chạy
+        self.turns_lock = threading.Lock()
         self.running = set()
         self.running_lock = threading.Lock()
         self.pending = Counter()  # số câu đang chờ trả lời của từng hội thoại
@@ -73,7 +82,7 @@ class App:
     def reply(self, source, text, conversation=None, model=None):
         self.store.add_message("assistant", source, text, conversation, model)
         if source == "telegram":
-            self.send_telegram(text)
+            self.send_telegram(plain(text))
 
     # Nhận tin
     def current_conversation(self):
@@ -85,8 +94,11 @@ class App:
 
     def handle_text(self, text, source, conversation="current"):
         """conversation: "current" (Telegram), None để mở mới, hoặc id hội thoại. Trả về id đã dùng."""
-        text = text.strip()[:8000]
+        text = text.strip()
         if not text:
+            return None
+        if len(text) > MAX_TEXT:
+            self.reply(source, TOO_LONG)
             return None
         if text.startswith("/"):
             self.store.add_message("user", source, text)
@@ -98,16 +110,41 @@ class App:
         self.store.set("conversation_id", conversation)
         self.store.add_message("user", source, text, conversation)
         self.pending[conversation] += 1
-        model = self.chat_model()
+        model, turn = self.chat_model(), self.add_turn(conversation)
 
         def job():
             try:
-                self.chat(text, source, conversation, model)
+                self.chat(text, source, conversation, model, turn)
             finally:
+                self.end_turn(turn)
                 self.pending[conversation] -= 1
 
         self.jobs.put(job)
         return conversation
+
+    # Lượt đang chạy
+    def add_turn(self, conversation=None):
+        turn = Turn(conversation)
+        with self.turns_lock:
+            self.turns.append(turn)
+        return turn
+
+    def end_turn(self, turn):
+        with self.turns_lock:
+            self.turns.remove(turn)
+
+    def live(self, conversation):
+        """Lượt đang chạy (hoặc chờ lâu nhất) của một hội thoại; None là của các tác vụ."""
+        with self.turns_lock:
+            turn = next((t for t in self.turns if t.conversation == conversation), None)
+        return {"text": turn.text, "activity": "Đang dừng" if turn.cancelled.is_set() else turn.activity} if turn else None
+
+    def cancel(self, match=lambda turn: True):
+        with self.turns_lock:
+            turns = [t for t in self.turns if match(t)]
+        for turn in turns:
+            turn.cancel()
+        return len(turns)
 
     def run_command(self, text):
         name, _, argument = text.partition(" ")
@@ -115,6 +152,8 @@ class App:
         if name == "/moi":
             self.store.set("conversation_id", None)
             return "Đã bắt đầu hội thoại mới. Hội thoại cũ vẫn xem lại được trong app trên Mac."
+        if name == "/huy":
+            return "Đang dừng." if self.cancel() else "Không có việc nào đang chạy."
         if name == "/dung":
             self.store.set("schedule_paused", "1")
             return "Đã tạm dừng các tác vụ theo lịch. Gõ /tieptuc để chạy lại."
@@ -224,22 +263,28 @@ class App:
         return "\n".join(lines)
 
     # Claude
-    def chat(self, text, source, conversation, chosen):
+    def chat(self, text, source, conversation, chosen, turn):
         if source == "telegram" and self.telegram:
             try:
                 self.telegram.call("sendChatAction", chat_id=self.telegram.chat_id, action="typing")
             except TelegramError:
                 pass
         session = (self.store.conversation(conversation) or {}).get("session_id")
+        asked = "\n".join(m["text"] for m in self.store.messages_after(0, conversation) if m["role"] == "user")
+        options = {"model": chosen, "turn": turn, "system": IN_APP if source == "mac" else None,
+                   "tools": limit_fetch(self.config["chat_tools"], asked)}
         try:
             try:
                 if not session:
                     raise SessionMissing
-                answer, session = self.runner.run(text, resume=session, model=chosen)
+                answer, session = self.runner.run(text, resume=session, **options)
             except SessionMissing:
-                answer, session = self.runner.run(self.with_history(text, conversation), model=chosen)
+                answer, session = self.runner.run(self.with_history(text, conversation), **options)
             self.store.set_session(conversation, session)
-            model = model_name(self.runner.last_model)
+            model = model_name(turn.model)
+        except Cancelled:
+            answer = f"{turn.text.rstrip()}\n\n(Đã dừng)".strip()
+            model = model_name(turn.model) if turn.model else None
         except ClaudeError as e:
             answer, model = str(e), None
         self.reply(source, answer, conversation, model)
@@ -258,10 +303,14 @@ class App:
         return ("Phần trước của hội thoại này, để bạn nắm ngữ cảnh:\n<lich_su>\n" + "\n\n".join(reversed(lines))
                 + "\n</lich_su>\n\nTin nhắn mới của người dùng:\n" + text)
 
-    def worker(self):
+    def task_worker(self):
+        self.worker(self.task_jobs)
+
+    def worker(self, jobs=None):
+        jobs = jobs or self.jobs
         while not self.stop.is_set():
             try:
-                job = self.jobs.get(timeout=1)
+                job = jobs.get(timeout=1)
             except queue.Empty:
                 continue
             try:
@@ -287,26 +336,33 @@ class App:
                     self.running.discard(task["id"])
 
         if task["type"] == "claude":
-            self.jobs.put(job)
+            self.task_jobs.put(job)
         else:
             threading.Thread(target=job, daemon=True).start()
         return True
 
     def run_task(self, task, manual=False):
         title, channels = task.get("name", task["id"]), task.get("notify", ["mac"])
+        turn = self.add_turn() if task["type"] == "claude" else None
         try:
             if task["type"] == "claude":
                 text, _ = self.runner.run((ROOT / task["prompt_file"]).read_text("utf-8"),
                                           kind="manual" if manual else "scheduled",
                                           tools=task.get("tools", ["Read"]), model=task.get("model"),
-                                          max_turns=task.get("max_turns"), timeout=task.get("timeout_seconds"))
+                                          max_turns=task.get("max_turns"), timeout=task.get("timeout_seconds"),
+                                          turn=turn)
                 if text.strip() == NOTHING_NEW:
                     text = ""
             else:
                 text = run_local_command(task)
+        except Cancelled:
+            return self.store.add_message("notice", "task", f"{title}\nĐã dừng theo yêu cầu.")
         except ClaudeError as e:
             log.warning("Tác vụ %s: %s", task["id"], e)
             title, text = f"{title} (lỗi)", str(e)
+        finally:
+            if turn:
+                self.end_turn(turn)
         if text:
             self.announce(title, text, channels)
         elif manual:
@@ -404,7 +460,7 @@ def serve():
         sys.exit("Aura đang chạy rồi.")
     app = App()
     server = make_server(app, app.config["web_port"])
-    loops = [app.worker, app.scheduler, app.usage_loop] + ([app.telegram_loop] if app.telegram else [])
+    loops = [app.worker, app.task_worker, app.scheduler, app.usage_loop] + ([app.telegram_loop] if app.telegram else [])
     for loop in loops:
         threading.Thread(target=loop, daemon=True, name=loop.__name__).start()
     log.info("Aura đang chạy tại http://127.0.0.1:%s", server.server_port)
@@ -414,4 +470,5 @@ def serve():
         pass
     finally:
         app.stop.set()
+        app.cancel()
         lock.close()

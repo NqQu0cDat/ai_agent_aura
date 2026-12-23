@@ -8,11 +8,10 @@ Aura là một chương trình nhỏ chạy nền trên máy Mac. Nó gọi Clau
 | --- | --- |
 | Lịch chạy, chạy bù, hàng đợi, giới hạn lượt gọi | Đã thử tự động trên Linux, Python 3.9 và 3.13 |
 | Lớp chặn tính phí API | Đã thử trên Linux với Claude Code giả |
-| Bot Telegram | Đã thử với máy chủ Telegram giả, chưa thử với Telegram thật |
+| Bot Telegram | Đã nối và nhận tin thật; nút dừng `/huy` mới thử với máy chủ giả |
 | Giao diện app | Đã thử trên Chromium, chưa thử trên Safari |
-| Các cờ dòng lệnh của Claude Code | Claude Code thật 2.1.357 nhận đủ các cờ, nhưng chưa có lượt trả lời thật nào |
-| Quyền đọc và ghi của Claude | **Chưa thử thật**, bước 3 sẽ thử |
-| Đăng nhập gói Pro, Keychain, chạy nền bằng launchd, thông báo macOS, Add to Dock | **Chưa thử trên máy Mac** |
+| Đăng nhập gói Pro, quyền đọc và ghi của Claude | Đã thử thật trên macOS 15.6 với Claude Code 2.1.357 |
+| Chạy nền bằng launchd, Add to Dock | **Chưa thử trên máy Mac** |
 
 ## Giả định
 
@@ -78,9 +77,13 @@ Sau đó mở lại địa chỉ trên bằng Safari, chọn File > Add to Dock.
 
 ## Dùng hằng ngày
 
-Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả hai nơi: `/moi` (hội thoại mới), `/viec` (xem tác vụ), `/chay <id>`, `/dung`, `/tieptuc`, `/trangthai`.
+Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả hai nơi: `/moi` (hội thoại mới), `/huy` (dừng việc Claude đang làm), `/viec` (xem tác vụ), `/chay <id>`, `/dung`, `/tieptuc`, `/trangthai`.
 
-App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
+Trong app, câu trả lời hiện dần kèm việc Claude đang làm, và nút Dừng nằm cạnh nút Gửi. Phần đã viết được giữ lại; hạn mức đã dùng thì không lấy lại được. Trò chuyện và tác vụ nền chạy ở hai làn riêng, nên một tác vụ dài không chặn trò chuyện. Mỗi tin nhắn dài tối đa 100.000 ký tự.
+
+Trong trò chuyện, Claude tìm được trên cả web nhưng chỉ mở được trang có link do bạn gửi. Lý do: Claude đọc được `notes/`, nên nếu mở được mọi trang thì một trang độc hại có thể dụ nó gửi ghi chú của bạn ra ngoài.
+
+App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`, và được sao lưu vào `data/backup/` mỗi khi bản mới đổi cấu trúc dữ liệu; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
 Đổi model cho trò chuyện ở menu dưới ô nhập, hoặc gõ `/model opus 5.5`. Mỗi câu trả lời trong app ghi rõ model đã dùng. Danh sách phiên bản nằm ở `MODELS` trong `aura_core/claude.py`, cần cập nhật khi Anthropic ra bản mới. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 

@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import ssl
 import subprocess
@@ -71,6 +72,16 @@ class Telegram:
     def send(self, text):
         for part in split_text(text):
             self.call("sendMessage", chat_id=self.chat_id, text=part, disable_web_page_preview=True)
+
+
+def plain(text):
+    """Bỏ các dấu Markdown hay gặp vì Telegram hiện chúng nguyên văn. Giữ nguyên khối mã và link."""
+    parts = re.split(r"(```.*?(?:```|\Z))", text, flags=re.S)
+    for i in range(0, len(parts), 2):
+        part = re.sub(r"^#{1,6} +", "", parts[i], flags=re.M)
+        part = re.sub(r"\*\*(\S(?:[^\n]*?\S)?)\*\*", r"\1", part)
+        parts[i] = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", r"\1: \2", part)
+    return "".join(parts)
 
 
 def split_text(text, limit=2000):
