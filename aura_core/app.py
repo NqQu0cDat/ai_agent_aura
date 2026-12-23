@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from datetime import datetime
 
 from . import tasks as task_module
@@ -39,7 +40,7 @@ class App:
         self.jobs = queue.Queue()
         self.running = set()
         self.running_lock = threading.Lock()
-        self.busy = False
+        self.pending = Counter()  # số câu đang chờ trả lời của từng hội thoại
         self.stop = threading.Event()
         self.config_error = None
 
@@ -63,28 +64,50 @@ class App:
         if "telegram" in channels:
             self.send_telegram(f"{title}\n{text}")
 
-    def reply(self, source, text):
-        self.store.add_message("assistant", source, text)
+    def reply(self, source, text, conversation=None):
+        self.store.add_message("assistant", source, text, conversation)
         if source == "telegram":
             self.send_telegram(text)
 
     # Nhận tin
-    def handle_text(self, text, source):
+    def current_conversation(self):
+        """Hội thoại đang mở, hoặc None nếu chưa có hay đã im lặng quá lâu."""
+        current = self.store.conversation(self.store.get("conversation_id"))
+        if current and time.time() - current["updated"] <= self.config["session_idle_hours"] * 3600:
+            return current["id"]
+        return None
+
+    def handle_text(self, text, source, conversation="current"):
+        """conversation: "current" (Telegram), None để mở mới, hoặc id hội thoại. Trả về id đã dùng."""
         text = text.strip()[:8000]
         if not text:
-            return
-        self.store.add_message("user", source, text)
+            return None
         if text.startswith("/"):
+            self.store.add_message("user", source, text)
             self.reply(source, self.run_command(text))
-        else:
-            self.jobs.put(lambda: self.chat(text, source))
+            return None
+        if conversation == "current":
+            conversation = self.current_conversation()
+        conversation = conversation or self.store.create_conversation(text)
+        self.store.set("conversation_id", conversation)
+        self.store.add_message("user", source, text, conversation)
+        self.pending[conversation] += 1
+
+        def job():
+            try:
+                self.chat(text, source, conversation)
+            finally:
+                self.pending[conversation] -= 1
+
+        self.jobs.put(job)
+        return conversation
 
     def run_command(self, text):
         name, _, argument = text.partition(" ")
         name = name.split("@")[0].lower()
         if name == "/moi":
-            self.store.set("session_id", None)
-            return "Đã bắt đầu hội thoại mới."
+            self.store.set("conversation_id", None)
+            return "Đã bắt đầu hội thoại mới. Hội thoại cũ vẫn xem lại được trong app trên Mac."
         if name == "/dung":
             self.store.set("schedule_paused", "1")
             return "Đã tạm dừng các tác vụ theo lịch. Gõ /tieptuc để chạy lại."
@@ -124,26 +147,38 @@ class App:
         return "\n".join(lines)
 
     # Claude
-    def chat(self, text, source):
-        session = self.store.get("session_id")
-        last = float(self.store.get("session_ts", 0))
-        if time.time() - last > self.config["session_idle_hours"] * 3600:
-            session = None
+    def chat(self, text, source, conversation):
         if source == "telegram" and self.telegram:
             try:
                 self.telegram.call("sendChatAction", chat_id=self.telegram.chat_id, action="typing")
             except TelegramError:
                 pass
+        session = (self.store.conversation(conversation) or {}).get("session_id")
         try:
             try:
+                if not session:
+                    raise SessionMissing
                 answer, session = self.runner.run(text, resume=session)
             except SessionMissing:
-                answer, session = self.runner.run(text)
-            self.store.set("session_id", session)
-            self.store.set("session_ts", time.time())
+                answer, session = self.runner.run(self.with_history(text, conversation))
+            self.store.set_session(conversation, session)
         except ClaudeError as e:
             answer = str(e)
-        self.reply(source, answer)
+        self.reply(source, answer, conversation)
+
+    def with_history(self, text, conversation, limit=8000):
+        """Claude Code tự dọn phiên cũ sau một thời gian; khi đó gửi kèm phần cuối hội thoại đã lưu."""
+        lines, size = [], 0
+        for message in reversed(self.store.messages_after(0, conversation)[:-1]):
+            line = f"{'Người dùng' if message['role'] == 'user' else 'Aura'}: {message['text'][:2000]}"
+            size += len(line)
+            if size > limit:
+                break
+            lines.append(line)
+        if not lines:
+            return text
+        return ("Phần trước của hội thoại này, để bạn nắm ngữ cảnh:\n<lich_su>\n" + "\n\n".join(reversed(lines))
+                + "\n</lich_su>\n\nTin nhắn mới của người dùng:\n" + text)
 
     def worker(self):
         while not self.stop.is_set():
@@ -151,13 +186,10 @@ class App:
                 job = self.jobs.get(timeout=1)
             except queue.Empty:
                 continue
-            self.busy = True
             try:
                 job()
             except Exception:
                 log.exception("Lỗi khi xử lý một lượt gọi Claude")
-            finally:
-                self.busy = False
 
     # Tác vụ
     def start_task(self, task, manual=False):

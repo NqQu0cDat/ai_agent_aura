@@ -80,6 +80,8 @@ Sau đó mở lại địa chỉ trên bằng Safari, chọn File > Add to Dock.
 
 Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả hai nơi: `/moi` (hội thoại mới), `/viec` (xem tác vụ), `/chay <id>`, `/dung`, `/tieptuc`, `/trangthai`.
 
+App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
+
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
 
 ## Thêm tác vụ theo lịch

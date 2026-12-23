@@ -36,36 +36,55 @@ def make_server(app, port):
                 return self._send(403, {"error": "forbidden"})
             if url.path == "/":
                 return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            query = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if url.path == "/api/conversations":
+                return self._send(200, {"conversations": app.store.conversations(query.get("q", "")[:200]),
+                                        "current": app.current_conversation()})
             if url.path == "/api/state":
                 try:
-                    after = int(parse_qs(url.query).get("after", ["0"])[0])
+                    after = int(query.get("after", 0))
+                    conversation = int(query["conversation"]) if "conversation" in query else None
                 except ValueError:
-                    return self._send(400, {"error": "after"})
+                    return self._send(400, {"error": "query"})
+                if conversation and not app.store.conversation(conversation):
+                    return self._send(404, {"error": "conversation"})
                 try:
                     tasks = [{"id": t["id"], "name": t.get("name", t["id"]), "enabled": bool(t.get("enabled"))}
                              for t in task_module.load_tasks()]
                 except task_module.TaskConfigError:
                     tasks = []
-                return self._send(200, {"messages": app.store.messages_after(after), "tasks": tasks,
-                                        "busy": app.busy or not app.jobs.empty(), "status": app.status_text()})
+                # Đọc trạng thái bận trước tin nhắn để không báo xong khi câu trả lời chưa kịp hiện.
+                busy = app.pending[conversation] > 0 if conversation else bool(app.running)
+                return self._send(200, {"messages": app.store.messages_after(after, conversation), "tasks": tasks,
+                                        "busy": busy, "status": app.status_text()})
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
             if not self._allowed() or self.headers.get("X-Aura") != "1":
                 return self._send(403, {"error": "forbidden"})
-            if self.path != "/api/send":
-                return self._send(404, {"error": "not found"})
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 if not 0 < length <= 65536:
                     raise ValueError
-                text = json.loads(self.rfile.read(length))["text"]
-                if not isinstance(text, str):
+                body = json.loads(self.rfile.read(length))
+                conversation, text = body.get("conversation"), body.get("text", "")
+                if not isinstance(text, str) or not (conversation is None or type(conversation) is int):
                     raise ValueError
-            except (ValueError, KeyError, TypeError):
-                return self._send(400, {"error": "text"})
-            app.handle_text(text, "mac")
-            self._send(200, {"ok": True})
+            except (ValueError, AttributeError):
+                return self._send(400, {"error": "body"})
+            if conversation is not None and not app.store.conversation(conversation):
+                return self._send(404, {"error": "conversation"})
+            if self.path == "/api/send" and text.strip():
+                return self._send(200, {"conversation": app.handle_text(text, "mac", conversation)})
+            if self.path == "/api/rename" and conversation and text.strip():
+                app.store.rename_conversation(conversation, text)
+                return self._send(200, {"ok": True})
+            if self.path == "/api/delete" and conversation:
+                if app.pending[conversation] > 0:
+                    return self._send(409, {"error": "busy"})
+                app.store.delete_conversation(conversation)
+                return self._send(200, {"ok": True})
+            self._send(400, {"error": "request"})
 
         def log_message(self, *args):
             pass

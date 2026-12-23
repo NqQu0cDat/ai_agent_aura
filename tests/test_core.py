@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import plistlib
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -164,9 +165,50 @@ class AppTests(Base):
         mode("stale")
         self.app.handle_text("ba", "mac")
         self.drain()
-        self.assertEqual(self.store.messages_after(0)[-1]["text"], "trả lời: ba")
+        conversation = self.app.current_conversation()
+        answer = self.store.messages_after(0, conversation)[-1]["text"]
+        self.assertIn("Người dùng: một", answer)
+        self.assertTrue(answer.endswith("\nba"))
+        self.assertEqual(len(self.store.conversations()), 1)
         self.app.handle_text("/moi", "mac")
-        self.assertIsNone(self.store.get("session_id"))
+        self.assertIsNone(self.app.current_conversation())
+        self.assertEqual(len(self.store.messages_after(0, conversation)), 6)
+
+    def test_history(self):
+        self.update("Tìm vé xe đi Đà Lạt")
+        self.drain()
+        first = self.app.current_conversation()
+        second = self.app.handle_text("Tìm job 100% remote", "mac", None)
+        self.drain()
+        self.assertNotEqual(first, second)
+        self.assertNotIn("--resume", calls()[-1]["argv"])
+        self.assertEqual([c["id"] for c in self.store.conversations("da lat")], [first])
+        self.assertEqual([c["id"] for c in self.store.conversations("100%")], [second])
+        self.assertEqual(self.store.conversations("khong co"), [])
+        self.app.handle_text("còn chuyến tối không", "mac", first)
+        self.drain()
+        self.assertIn("--resume", calls()[-1]["argv"])
+        self.assertEqual(self.app.current_conversation(), first)
+        self.store._run("UPDATE conversations SET updated=0 WHERE id=?", (first,))
+        self.update("sau nhiều giờ")
+        self.assertNotIn(self.app.current_conversation(), (first, second))
+
+    def test_migrate_old_database(self):
+        path = Path(tempfile.mkdtemp(dir=TMP)) / "old.db"
+        db = sqlite3.connect(path)
+        db.executescript("""CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, role TEXT, source TEXT, text TEXT);
+            CREATE TABLE state(key TEXT PRIMARY KEY, value TEXT);
+            INSERT INTO state VALUES('session_id','cu'),('session_ts','5'),('telegram_offset','9');
+            INSERT INTO messages(ts,role,source,text) VALUES(1,'user','mac','chào'),(2,'assistant','mac','ừ'),(3,'notice','task','tin');""")
+        db.close()
+        for _ in range(2):
+            store = Store(path)
+            (only,) = store.conversations()
+            self.assertEqual((only["title"], only["updated"]), ("chào", 2))
+            self.assertEqual(store.conversation(only["id"])["session_id"], "cu")
+            self.assertEqual([m["text"] for m in store.messages_after(0, only["id"])], ["chào", "ừ"])
+            self.assertEqual([m["text"] for m in store.messages_after(0)], ["tin"])
+            self.assertEqual(store.get("telegram_offset"), "9")
 
     def test_tick_runs_once_and_pause(self):
         task = tasks.validate({"id": "t", "type": "command", "enabled": True, "notify": ["telegram"],
@@ -212,10 +254,21 @@ class AppTests(Base):
         self.assertEqual(request("POST", "/api/send", body)[0], 403)
         self.assertEqual(request("POST", "/api/send", body, **{"X-Aura": "1", "Origin": "http://evil.com"})[0], 403)
         self.assertEqual(request("POST", "/api/send", "[]", **{"X-Aura": "1"})[0], 400)
-        self.assertEqual(request("POST", "/api/send", body, **{"X-Aura": "1"})[0], 200)
+        status, data = request("POST", "/api/send", body, **{"X-Aura": "1"})
+        conversation = json.loads(data)["conversation"]
+        about = json.dumps({"conversation": conversation, "text": "Tên mới"})
+        self.assertEqual(status, 200)
+        self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 409)
         self.drain()
-        state = json.loads(request("GET", "/api/state?after=0")[1])
+        state = json.loads(request("GET", f"/api/state?after=0&conversation={conversation}")[1])
         self.assertEqual([m["text"] for m in state["messages"]], ["chào", "trả lời: chào"])
+        self.assertFalse(state["busy"])
+        self.assertEqual(request("POST", "/api/rename", about, **{"X-Aura": "1"})[0], 200)
+        self.assertEqual(json.loads(request("GET", "/api/conversations?q=ten")[1])["conversations"][0]["title"], "Tên mới")
+        self.assertEqual(request("POST", "/api/delete", about)[0], 403)
+        self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 200)
+        self.assertEqual(request("GET", f"/api/state?conversation={conversation}")[0], 404)
+        self.assertEqual(self.store.conversations(), [])
         server.shutdown()
         server.server_close()
 
