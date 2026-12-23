@@ -112,6 +112,10 @@ form textarea:focus-visible { outline:none; }
 .card details { color:var(--muted); font-size:13px; margin-top:10px; } .card summary { cursor:pointer; } .card details ul { margin:6px 0 0; padding-left:18px; }
 .flag { padding:5px 16px; font-size:13px; font-weight:600; text-align:center; background:var(--mine); } .hit { background:var(--good); border-color:transparent; } .hit .acts button { border-color:light-dark(#b5d3b1, #4b7553); } .hit .flag { background:none; color:var(--goodline); border-bottom:1px solid light-dark(#cbe3c8, #35573e); }
 .price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
+#pickSites { width:min(440px, 92vw); padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #pickSites::backdrop { background:rgb(0 0 0 / .45); }
+#pickSites form { margin:0; border:0; background:none; padding:20px 22px; } #pickSites h2 { margin:0 0 4px; font-size:19px; } #pickSites p { margin:0 0 12px; color:var(--muted); font-size:13px; }
+#siteList { max-height:46vh; overflow-y:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel); margin-bottom:12px; } #siteList label { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; } #siteList label + label { border-top:1px solid var(--line); } #siteList input { width:17px; height:17px; margin:0; accent-color:var(--accent); }
+#siteList span { margin-left:auto; font-size:12px; border-radius:12px; padding:2px 10px; background:var(--hover); color:var(--muted); } #siteList .yes { background:var(--good); color:var(--goodline); } #siteList .no { background:light-dark(#fbe9c6, #4a3a17); color:light-dark(#6b4a00, #f0cf85); } #pickSites .acts span { flex:1; } #siteGo:disabled { opacity:.5; }
 #attach { border:0; background:none; color:var(--muted); padding:5px 7px; display:flex; } #attach:hover { background:var(--hover); color:var(--text); }
 #shotNote { margin:0; padding:0 6px 6px; font-size:13px; color:var(--muted); } #shotNote:empty { display:none; } #shots { display:flex; flex-wrap:wrap; gap:8px; padding:2px 4px 10px; } #shots[hidden] { display:none; } #shots div { position:relative; } #shots img { display:block; width:64px; height:64px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
 #shots button { position:absolute; top:-7px; right:-7px; width:22px; height:22px; padding:0; border-radius:50%; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:11px; line-height:1; } .drop form { border-color:var(--accent); outline:3px solid var(--mine); }
@@ -161,6 +165,7 @@ form textarea:focus-visible { outline:none; }
 <div id="today" hidden></div>
 <div id="ideas" hidden></div>
 <dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
+<dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
@@ -597,7 +602,7 @@ const SHEETS = {
   jobs: { title: "Việc làm", task: "tim-viec", run: "Tìm việc mới", busy: "Đang tìm…", pills: [["all", "Tất cả"], ["new", "Mới"], ["saved", "Đã lưu"], ["applied", "Đã nộp"], ["hidden", "Đã ẩn"]] },
   deals: { title: "Săn sale", task: "san-sale", run: "Kiểm tra giá", busy: "Đang xem giá…", pills: [["all", "Tất cả"], ["trang", "Vé xe"], ["may_bay", "Máy bay"], ["shop", "Shopee, khác"], ["hit", "Đạt mục tiêu"]] },
 };
-let finds = { jobs: { items: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
+let finds = { jobs: { items: [], sites: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
 let seen = new Set(); try { seen = new Set(JSON.parse(localStorage.getItem("seenJobs") || "[]")); } catch {}
 const el = (tag, cls, ...children) => { const n = node(tag, ...children); if (cls) n.className = cls; return n; };
 const icon = id => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + id); s.append(u); return s; };
@@ -734,10 +739,34 @@ $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) $("shee
 $("shut").addEventListener("click", () => $("sheet").close());
 $("jobsPage").addEventListener("click", () => openSheet("jobs")); $("dealsPage").addEventListener("click", () => openSheet("deals"));
 $("sheetRun").addEventListener("click", async () => {
-  const info = SHEETS[sheet];
-  if (sheet === "jobs" && !confirm("Tìm việc mới dùng một lượt Claude dài, tính vào hạn mức gói Pro, và có thể mất tới 25 phút. Tìm ngay?")) return;
-  try { await post("/api/send", { text: "/chay " + info.task }); started = { task: info.task, at: Date.now() }; $("sheetNote").textContent = "Đang chạy, bạn cứ đóng cửa sổ này và làm việc khác."; await poll(); if (sheet) drawSheet(true); } catch { $("sheetNote").textContent = "Chưa chạy được, hãy thử lại."; }
+  if (sheet === "jobs") openSites(); else runTask();
 });
+const siteBoxes = () => [...$("siteList").querySelectorAll("input")];
+function siteCount() {
+  const boxes = siteBoxes(), n = boxes.filter(b => b.checked).length;
+  $("siteGo").disabled = !n; $("siteAll").textContent = n === boxes.length ? "Bỏ tích hết" : "Tích hết";
+  $("siteNote").textContent = !n ? "Hãy tích ít nhất một trang." : "Đang chọn " + n + " trang. Mỗi lần tìm tính vào hạn mức gói Pro và thường mất vài phút." + (n > 5 ? " Chọn 3 đến 5 trang thì mỗi trang được xem kỹ hơn." : "");
+}
+function openSites() {
+  $("siteList").replaceChildren(...finds.jobs.sites.map(s => {
+    const box = node("input"), state = s.readable === true ? ["Đọc được tin", "yes"] : s.readable === false ? ["Chặn, chỉ qua tìm kiếm", "no"] : ["Chưa rõ", ""];
+    box.type = "checkbox"; box.value = s.name; box.checked = s.on; box.addEventListener("change", siteCount);
+    const mark = el("span", state[1], state[0]); if (s.date) mark.title = "Theo lần tìm ngày " + dayText(s.date);
+    return node("label", box, s.name, mark);
+  }));
+  siteCount(); $("pickSites").showModal();
+}
+$("siteAll").addEventListener("click", () => { const boxes = siteBoxes(), on = !boxes.every(b => b.checked); for (const b of boxes) b.checked = on; siteCount(); });
+$("siteGo").addEventListener("click", async () => {
+  $("siteGo").disabled = true;
+  const ok = await change("/api/sites", { sites: siteBoxes().filter(b => b.checked).map(b => b.value) });
+  $("pickSites").close(); if (ok && sheet) runTask();
+});
+$("pickSites").addEventListener("click", e => { if (e.target === $("pickSites")) $("pickSites").close(); });
+async function runTask() {
+  const info = SHEETS[sheet];
+  try { await post("/api/send", { text: "/chay " + info.task }); started = { task: info.task, at: Date.now() }; $("sheetNote").textContent = "Đang chạy, bạn cứ đóng cửa sổ này và làm việc khác."; await poll(); if (sheet) drawSheet(true); } catch { $("sheetNote").textContent = "Chưa chạy được, hãy thử lại."; }
+}
 badges(); loadFinds(); setInterval(loadFinds, 15000);
 loadList().then(d => open(d.current)).catch(() => open(null));
 setInterval(() => { poll(); loadList().catch(() => {}); }, 2000);

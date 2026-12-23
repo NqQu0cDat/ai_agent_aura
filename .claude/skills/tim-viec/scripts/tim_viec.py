@@ -111,6 +111,30 @@ def doc_ho_so(tep):
     return hs
 
 
+def doc_json(tep, mac_dinh):
+    try:
+        return json.loads(Path(tep).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return mac_dinh
+
+
+def trang_da_chon(hs, ra):
+    """Trang người dùng tích trong app. hs["trang_web"] vẫn là toàn bộ trang được phép, để tin cũ không bị mất."""
+    chon = doc_json(ra / "chon-trang.json", [])
+    return [d for d in hs["trang_web"] if d in chon] or hs["trang_web"]
+
+
+def ghi_tinh_trang(ra, trang, tho, hom_nay):
+    """Nhớ trang nào đọc được, trang nào chặn, để app hiện cạnh ô tích. Không rõ thì giữ ghi nhận cũ."""
+    cu = doc_json(ra / "tinh-trang.json", {})
+    chan = set(tho["bi_chan"])
+    doc = {ten_mien(t.get("link", "")) for t in tho["tin"] if t.get("xac_minh")}
+    for d in trang:
+        if d in doc or d in chan:
+            cu[d] = {"doc_duoc": d in doc, "ngay": hom_nay.isoformat()}
+    ghi(ra / "tinh-trang.json", json.dumps(cu, ensure_ascii=False, indent=2))
+
+
 def cau_lenh(hs, hom_nay):
     can = {k: hs.get(k) for k in ("vi_tri", "vi_tri_gan", "dia_diem", "chap_nhan_tu_xa",
            "luong_toi_thieu_trieu", "so_nam_kinh_nghiem", "ky_nang", "tu_khoa_loai")}
@@ -430,7 +454,10 @@ def main(argv=None):
     try:
         hs = doc_ho_so(a.ho_so)
         if a.lenh == "tim":
-            tho = goi_claude(hs, hom_nay, a.model)
+            trang = trang_da_chon(hs, ra)
+            tho = goi_claude(dict(hs, trang_web=trang), hom_nay, a.model)
+            tho["bi_chan"] = sorted({ten_mien("https://" + str(d).split("//")[-1]) for d in tho.get("bi_chan") or []} - {""})
+            ghi_tinh_trang(ra, trang, tho, hom_nay)
             dau = datetime.now().strftime("%Y%m%d-%H%M%S")
             ghi(ra / f"tho-{dau}.json", json.dumps(tho, ensure_ascii=False, indent=2))
         else:

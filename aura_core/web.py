@@ -89,10 +89,12 @@ def make_server(app, port):
                 return self._send(400, {"error": "body"})
             if conversation is not None and not app.store.conversation(conversation):
                 return self._send(404, {"error": "conversation"})
-            if self.path in ("/api/job", "/api/deal"):
+            if self.path in ("/api/job", "/api/deal", "/api/sites"):
                 try:
                     if self.path == "/api/job":
                         finds.mark_job(app.store, text, body.get("mark"))
+                    elif self.path == "/api/sites":
+                        finds.choose_sites(body.get("sites"))
                     else:
                         finds.change_deal(body)
                 except finds.FindError as e:

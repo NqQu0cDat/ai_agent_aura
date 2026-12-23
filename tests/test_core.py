@@ -470,7 +470,7 @@ class AppTests(Base):
             self.assertEqual(request("POST", "/api/model", json.dumps({"text": name}), **{"X-Aura": "1"})[0], code)
         self.assertEqual(self.app.chat_model(), "claude-opus-5-6")
         self.assertEqual(set(json.loads(request("GET", "/api/finds")[1])), {"jobs", "deals"})
-        for path in ("/api/job", "/api/deal"):
+        for path in ("/api/job", "/api/deal", "/api/sites"):
             self.assertEqual(request("POST", path, "{}")[0], 403)
             self.assertEqual(request("POST", path, "{}", **{"X-Aura": "1"})[0], 422)
         self.assertEqual(request("POST", "/api/delete", about)[0], 403)
@@ -561,6 +561,18 @@ class FindsTests(Base):
         for link, mark in ((self.LINK, "saved"), ("https://itviec.com/c", "lạ")):
             with self.assertRaises(finds.FindError):
                 finds.mark_job(self.store, link, mark, self.folder)
+
+    def test_sites(self):
+        (self.folder / "ho-so.json").write_text(json.dumps({"trang_web": ["a.vn", "b.vn", "c.vn"]}))
+        (self.folder / "ket-qua" / "tinh-trang.json").write_text(json.dumps({"a.vn": {"doc_duoc": True, "ngay": "2026-12-23"}}))
+        def seen():
+            return [(s["name"], s["on"], s["readable"]) for s in finds.jobs(self.store, self.folder)["sites"]]
+        self.assertEqual(seen(), [("a.vn", True, True), ("b.vn", True, None), ("c.vn", True, None)])
+        finds.choose_sites(["c.vn", "a.vn"], self.folder)
+        self.assertEqual([on for _n, on, _r in seen()], [True, False, True])
+        for bad in ([], ["evil.com"], "a.vn", None, [["a.vn"]]):
+            with self.assertRaises(finds.FindError):
+                finds.choose_sites(bad, self.folder)
 
     def test_cities(self):
         self.assertEqual([finds.cities(p) for p in ("TP.HCM (Tân Bình)", "Hà Nội, Đà Nẵng", "Cần Thơ", None)],

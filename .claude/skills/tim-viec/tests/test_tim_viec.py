@@ -112,6 +112,23 @@ class T(unittest.TestCase):
             self.assertEqual(bao, "")
             self.assertEqual(self.tim(ra, "2027-01-07")[0]["tin"], [])
 
+    def test_chon_trang(self):
+        with tempfile.TemporaryDirectory() as ra:
+            b = tin(link="https://itviec.com/it-jobs/b", tieu_de="Java Backend Developer", xac_minh=True)
+            self.tim(ra, "2026-12-23", tin(xac_minh=False), b, bi_chan=["www.topcv.vn", "https://topcv.vn/", "lạ.vn"])
+            tt = tv.doc_json(Path(ra, "tinh-trang.json"), None)
+            self.assertEqual({d: v["doc_duoc"] for d, v in tt.items()}, {"topcv.vn": False, "itviec.com": True})
+            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
+            Path(ra, "chon-trang.json").write_text('["itviec.com", "evil.com"]')
+            with mock.patch.object(tv, "goi_claude", return_value={"tin": [], "bi_chan": []}) as goi:
+                tv.main(["tim", "--thong-bao", "--ho-so", str(Path(ra, "hs.json")), "--ra", ra, "--ngay", "2026-12-24"])
+            self.assertEqual(goi.call_args[0][0]["trang_web"], ["itviec.com"])
+            kq = tv.doc_json(Path(ra, "moi-nhat.json"), None)
+            self.assertEqual(len(kq["tin"]), 2)  # bỏ tích một trang không làm mất tin cũ của trang đó
+            self.assertEqual(tv.doc_json(Path(ra, "tinh-trang.json"), None), tt)
+            Path(ra, "chon-trang.json").write_text("hỏng")
+            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
+
     def test_goi_qua_loi(self):
         """Lõi giả ghi lại tham số, kiểm tra cách gọi và cách xử lý lỗi."""
         cu = os.getcwd()

@@ -68,8 +68,29 @@ def jobs(store, folder=JOBS):
                 found[job["link"]] = {**job, "cu": old, "dau": marked.get(job["link"], {}).get("mark", ""),
                                       "noi": cities(job.get("dia_diem")),
                                       "trang": urlparse(job["link"]).hostname.replace("www.", "")}
-    return {"date": latest.get("ngay"), "wanted": profile.get("vi_tri") or [], "blocked": [str(b) for b in latest.get("bi_chan") or []], "missing": profile.get("con_thieu") or [],
+    return {"date": latest.get("ngay"), "sites": sites(folder), "wanted": profile.get("vi_tri") or [], "blocked": [str(b) for b in latest.get("bi_chan") or []], "missing": profile.get("con_thieu") or [],
             "items": sorted(found.values(), key=lambda j: (j["cu"], -(j.get("diem") or 0)))}
+
+
+def sites(folder=JOBS):
+    """Các trang tuyển dụng được phép, trang nào đang được chọn và lần gần nhất có đọc được không."""
+    allowed = _load(folder / "ho-so.json", {}).get("trang_web") or []
+    chosen = [s for s in allowed if s in _load(folder / "ket-qua" / "chon-trang.json", [])] or allowed
+    known = _load(folder / "ket-qua" / "tinh-trang.json", {})
+    blocked = _load(folder / "ket-qua" / "moi-nhat.json", {}).get("bi_chan") or []
+    return [{"name": s, "on": s in chosen, "readable": known[s]["doc_duoc"] if s in known else False if s in blocked else None,
+             "date": known.get(s, {}).get("ngay")} for s in allowed]
+
+
+def choose_sites(names, folder=JOBS):
+    allowed = [s["name"] for s in sites(folder)]
+    if not isinstance(names, list) or not names or any(n not in allowed for n in names):
+        raise FindError("Hãy chọn ít nhất một trang trong danh sách.")
+    target = folder / "ket-qua" / "chon-trang.json"
+    target.parent.mkdir(exist_ok=True)
+    draft = target.with_suffix(".tam")
+    draft.write_text(json.dumps([s for s in allowed if s in names]), "utf-8")
+    os.replace(draft, target)
 
 
 def mark_job(store, link, mark, folder=JOBS):
