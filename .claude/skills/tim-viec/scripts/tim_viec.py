@@ -147,6 +147,7 @@ Cách làm:
 - Dùng WebSearch, giới hạn ở các trang: {", ".join(hs["trang_web"])}. Ưu tiên trang danh sách việc làm và tin mới.
 - Mở trang danh sách, chọn tin hợp tiêu chí, rồi mở từng tin gốc để kiểm tra. Mở tối đa {n + 8} trang tổng cộng, và không quá 10 trang ở cùng một tên miền.
 - Trang nào từ chối truy cập (ví dụ lỗi 403) ngay lần đầu thì ghi tên miền vào bi_chan, không mở trang đó nữa, và chỉ dùng những gì WebSearch cho thấy về tin ở trang đó. Khi ấy dùng thêm vài lượt WebSearch với tên vị trí và địa điểm khác nhau.
+- Trang danh sách chỉ hiện "Loading..." hay "Đang tải" (VietnamWorks thường vậy) thì đừng mở thêm trang danh sách nào ở đó: dùng WebSearch để tìm link từng tin rồi mở từng tin.
 - link là địa chỉ của chính tin đó, lấy nguyên văn từ kết quả tìm kiếm hoặc trang đã mở, không phải trang danh sách, không tự ghép.
 - xac_minh là true chỉ khi bạn đã mở được trang gốc của tin. Tin chỉ thấy trong kết quả tìm kiếm thì xac_minh là false.
 - con_mo là true chỉ khi trang gốc còn nút ứng tuyển hoặc hạn nộp chưa qua; ghi dấu hiệu vào bang_chung_con_mo. Có dấu hiệu đã đóng hoặc hết hạn thì false. Không biết thì null.
