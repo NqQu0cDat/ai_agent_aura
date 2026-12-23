@@ -1,0 +1,42 @@
+{
+  "_ghi_chu": "Vị trí lấy từ plan của bạn (mục Job Hunter). Mục trong con_thieu là chưa có, điền xong thì xoá dòng tương ứng. vi_tri_gan, tu_khoa_loai và 0 năm kinh nghiệm là Claude tạm chọn. Không ghi tên, số điện thoại, email hay CV vào tệp này.",
+  "la_mau": false,
+  "con_thieu": [
+    "thành phố (đang tìm toàn Việt Nam)",
+    "mức lương mong muốn",
+    "kỹ năng",
+    "số năm kinh nghiệm (tạm để 0)"
+  ],
+  "vi_tri": [
+    "Data Analyst Intern",
+    "Business Analyst Intern",
+    "Junior Data Analyst"
+  ],
+  "vi_tri_gan": [
+    "Data Analyst",
+    "Business Analyst"
+  ],
+  "dia_diem": [],
+  "chap_nhan_tu_xa": true,
+  "luong_toi_thieu_trieu": null,
+  "so_nam_kinh_nghiem": 0,
+  "ky_nang": [],
+  "tu_khoa_loai": [
+    "senior",
+    "lead",
+    "leader",
+    "manager",
+    "trưởng nhóm",
+    "trưởng phòng",
+    "cao cấp"
+  ],
+  "diem_toi_thieu": 50,
+  "so_tin_toi_da": 15,
+  "tuoi_tin_toi_da_ngay": 30,
+  "ty_gia_usd_vnd": 26000,
+  "trang_web": [
+    "itviec.com",
+    "topcv.vn",
+    "vietnamworks.com"
+  ]
+}

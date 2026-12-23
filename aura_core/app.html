@@ -9,13 +9,19 @@
 try { document.documentElement.dataset.theme = localStorage.getItem("theme") || ""; } catch {}
 </script>
 <style>
-:root { color-scheme:light dark; --bg:light-dark(#f6f5f2, #1b1c1b); --panel:light-dark(#fff, #252725); --text:light-dark(#22211f, #ecebe7); --muted:light-dark(#6b6862, #a3a19a); --line:light-dark(#dedbd4, #3a3c39); --mine:light-dark(#dce9e4, #2b4039); --accent:light-dark(#1f6b57, #7cc7b0); --warn:light-dark(#a45a00, #f0b060); --hover:light-dark(#efede7, #323532); }
+:root { color-scheme:light dark; --bg:light-dark(#f6f5f2, #1b1c1b); --panel:light-dark(#fff, #252725); --text:light-dark(#22211f, #ecebe7); --muted:light-dark(#6b6862, #a3a19a); --line:light-dark(#dedbd4, #3a3c39); --mine:light-dark(#dce9e4, #2b4039); --accent:light-dark(#1f6b57, #7cc7b0); --warn:light-dark(#a45a00, #f0b060); --hover:light-dark(#efede7, #323532); --rail:light-dark(#efede8, #161716); --good:light-dark(#e2f1df, #274430); --goodline:light-dark(#2f7a3c, #8fd39b); }
 :root[data-theme=light] { color-scheme:light; } :root[data-theme=dark] { color-scheme:dark; }
 * { box-sizing: border-box; }
 body { margin:0; height:100vh; display:flex; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, system-ui, sans-serif; }
 .ic { flex:none; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 #side { width:260px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); padding:10px 8px; gap:2px; }
-body.closed #side { display:none; }
+body.closed #side, body.page #side, body.page #menu { display:none; }
+#rail { width:76px; flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 0 10px; border-right:1px solid var(--line); background:var(--rail); }
+#rail b { width:34px; height:34px; margin-bottom:10px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:var(--panel); font-size:16px; }
+#rail button { position:relative; width:66px; display:flex; flex-direction:column; align-items:center; gap:3px; border:0; background:none; color:var(--muted); padding:7px 0 6px; border-radius:12px; font-size:11px; line-height:1.3; }
+#rail button .ic { width:21px; height:21px; } #rail button:hover { background:var(--hover); color:var(--text); } #rail button[aria-current=true] { background:var(--mine); color:var(--text); }
+#rail button i { position:absolute; top:3px; right:11px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--accent); color:var(--panel); font-size:10.5px; font-weight:700; font-style:normal; line-height:17px; } #rail button i:empty { display:none; }
+#theme { margin-top:auto; } body:has(#sheet[open]) #chatPage { background:none; }
 #find { display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:8px; color:var(--muted); } #find:focus-within { background:var(--hover); }
 #side input { flex:1; min-width:0; font:inherit; color:var(--text); background:none; border:0; padding:7px 0; } #side input:focus-visible { outline:none; }
 #list { flex:1; overflow-y:auto; margin:4px 0; }
@@ -38,7 +44,7 @@ header { display:flex; gap:8px; align-items:center; padding:9px 12px; }
 header h1 { font-size:15px; font-weight:600; margin:0 auto 0 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #menu { flex:none; display:flex; border:0; background:none; color:var(--muted); padding:7px; } #menu:hover { background:var(--hover); }
 [hidden] { display:none !important; }
-@media (max-width:700px) { #side { position:absolute; inset:0 auto 0 0; z-index:4; background:var(--bg); box-shadow:0 0 40px rgb(0 0 0 / .25); } }
+@media (max-width:700px) { #rail { width:58px; } #rail button { width:54px; font-size:10px; } #rail button i { right:5px; } #side { position:absolute; inset:0 auto 0 58px; z-index:4; background:var(--bg); box-shadow:0 0 40px rgb(0 0 0 / .25); } }
 button { font:inherit; color:var(--accent); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:5px 12px; cursor:pointer; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 #panel { flex:1; overflow-y:auto; padding:12px var(--gutter) 32px; }
@@ -87,7 +93,28 @@ form textarea:focus-visible { outline:none; }
 #menuModel svg { flex:none; width:15px; height:15px; color:var(--accent); }
 #menuModel hr { border:0; border-top:1px solid var(--line); margin:6px 8px; }
 #menuModel h3 { margin:8px 10px 2px; font-size:12px; font-weight:600; color:var(--muted); }
-@media (prefers-reduced-motion: reduce) { #model svg { transition:none; } #step::before { animation:none; } }
+@media (prefers-reduced-motion: reduce) { #sheet[open] { animation:none; } #model svg { transition:none; } #step::before { animation:none; } }
+#sheet { width:min(1080px, 94vw); height:min(780px, 90vh); max-width:none; max-height:none; padding:0; border:1px solid var(--line); border-radius:20px; background:var(--bg); color:var(--text); overflow:hidden; box-shadow:0 24px 80px rgb(0 0 0 / .35); }
+#sheet::backdrop { background:rgb(0 0 0 / .45); } #sheet[open] { display:flex; flex-direction:column; animation:rise .16s ease-out; } @keyframes rise { from { transform:translateY(10px); opacity:0; } }
+#sheet header { padding:16px 16px 12px 24px; align-items:flex-start; } #sheet h2 { margin:0; font-size:22px; letter-spacing:-.01em; } #sheet header p { margin:2px 0 0; color:var(--muted); font-size:13px; } #sheet header div { margin-right:auto; min-width:0; }
+.solid { background:var(--accent); color:var(--panel); border-color:transparent; font-weight:600; white-space:nowrap; } .solid:disabled { opacity:.6; cursor:default; }
+#shut { border:0; background:none; color:var(--muted); font-size:20px; line-height:1; padding:7px 10px; } #shut:hover { background:var(--hover); }
+.pills { display:flex; flex-wrap:wrap; gap:6px; padding:0 24px 14px; border-bottom:1px solid var(--line); } .pills button { border:0; border-radius:16px; background:var(--hover); color:var(--text); padding:5px 14px; font-size:14px; } .pills button[aria-pressed=true] { background:var(--accent); color:var(--panel); font-weight:600; }
+#sheetBody { flex:1; min-height:0; display:grid; grid-template-columns:1fr 250px; } #cards { overflow-y:auto; padding:16px 12px 24px 24px; display:flex; flex-direction:column; gap:10px; } #aside { overflow-y:auto; padding:16px 24px 24px 12px; font-size:14px; }
+#aside > div, #aside form { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 12px; } #aside form:focus-within { border-color:var(--line); }
+#aside h3 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; } #aside h3:not(:first-child) { margin-top:14px; } #aside label { display:flex; gap:8px; align-items:center; padding:3px 0; } #aside label span { margin-left:auto; color:var(--muted); font-size:12px; } #aside p { margin:0; color:var(--muted); font-size:13px; } #aside li { margin:3px 0; } #aside ul { margin:0; padding-left:18px; color:var(--muted); font-size:13px; }
+#sheet input:not([type=checkbox]), #sheet select { width:100%; font:inherit; font-size:14px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:6px 9px; margin:0 0 8px; } #sheet input[type=checkbox] { accent-color:var(--accent); width:16px; height:16px; margin:0; }
+.card { flex:none; background:var(--panel); border:1px solid var(--line); border-radius:16px; overflow:hidden; } .card > .in { padding:14px 16px; } .card h4 { margin:0; font-size:16px; line-height:1.35; } .card .sub { color:var(--muted); font-size:13px; margin-top:2px; } .top { display:flex; gap:13px; align-items:flex-start; } .top > div:nth-child(2) { flex:1; min-width:0; }
+.logo { flex:none; width:42px; height:42px; border-radius:12px; display:grid; place-items:center; font-weight:700; font-size:18px; background:hsl(var(--h) 45% 42%); color:#fff; } .logo .ic { width:21px; height:21px; }
+.ring { flex:none; width:50px; height:50px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; background:radial-gradient(closest-side, var(--panel) 79%, transparent 81%), conic-gradient(var(--accent) var(--used), var(--line) 0); }
+.tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .tags span { font-size:12px; border-radius:12px; padding:2px 10px; background:var(--hover); } .tags .c { background:light-dark(hsl(var(--h) 55% 90%), hsl(var(--h) 32% 26%)); color:light-dark(hsl(var(--h) 60% 24%), hsl(var(--h) 60% 82%)); }
+.acts { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:12px; } .acts button, .acts a { font-size:13px; border-radius:16px; padding:4px 13px; color:var(--text); text-decoration:none; border:1px solid var(--line); background:none; } .acts button:hover, .acts a:hover { background:var(--hover); } .acts .solid { background:var(--accent); color:var(--panel); border-color:transparent; } .acts .solid:hover { background:var(--accent); opacity:.9; } .acts [aria-pressed=true] { background:var(--mine); border-color:transparent; } .acts details { margin-left:auto; font-size:13px; }
+.card details { color:var(--muted); font-size:13px; margin-top:10px; } .card summary { cursor:pointer; } .card details ul { margin:6px 0 0; padding-left:18px; }
+.flag { padding:5px 16px; font-size:13px; font-weight:600; text-align:center; background:var(--mine); } .hit { background:var(--good); border-color:transparent; } .hit .acts button { border-color:light-dark(#b5d3b1, #4b7553); } .hit .flag { background:none; color:var(--goodline); border-bottom:1px solid light-dark(#cbe3c8, #35573e); }
+.price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
+.none { margin:auto; text-align:center; color:var(--muted); max-width:360px; padding:30px 0; } .none b { display:block; color:var(--text); font-size:17px; margin-bottom:4px; } #sheetNote { padding:8px 24px; background:var(--mine); font-size:13px; } #sheetNote:empty { display:none; }
+#today { display:flex; gap:10px; padding:0 var(--gutter); margin-bottom:12px; } #today button { flex:1; display:flex; align-items:center; gap:12px; text-align:left; color:var(--text); border-radius:14px; padding:11px 14px; } #today button:hover { background:var(--hover); } #today .ic { width:22px; height:22px; color:var(--accent); } #today small { display:block; color:var(--muted); font-size:12px; }
+@media (max-width:760px) { #sheetBody { display:block; overflow-y:auto; } #cards, #aside { overflow:visible; padding:14px 14px 0; } #sheet header { padding-left:16px; } .pills { padding:0 16px 12px; } }
 #usage { right:auto; left:10px; width:300px; padding:12px 14px; font-size:13px; } .start #usage { bottom:auto; top:calc(100% + 6px); }
 #usage span { display:flex; justify-content:space-between; } #usage small { display:block; color:var(--muted); font-size:12px; margin-bottom:12px; } #usage small:last-child { margin:0; }
 #usage i { display:block; margin:5px 0 4px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
@@ -96,14 +123,19 @@ form textarea:focus-visible { outline:none; }
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol></svg>
+<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol></svg>
+<nav id="rail" aria-label="Các mục"><b aria-hidden="true">A</b>
+<button id="chatPage"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+<button id="jobsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-job"/></svg>Việc làm<i></i></button>
+<button id="dealsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sale"/></svg>Săn sale<i></i></button>
+<button id="tasksPage"><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg>Tác vụ</button>
+<button id="activity"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoạt động</button>
+<button id="theme"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><span></span></button>
+</nav>
 <nav id="side" aria-label="Lịch sử hội thoại">
 <button id="new" class="item"><svg class="ic" aria-hidden="true"><use href="#i-new"/></svg>Hội thoại mới</button>
 <label id="find"><svg class="ic" aria-hidden="true"><use href="#i-find"/></svg><input id="search" type="search" placeholder="Tìm trong lịch sử" aria-label="Tìm trong lịch sử"></label>
 <div id="list"></div>
-<button id="tasksPage" class="item"><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg>Tác vụ và trạng thái</button>
-<button id="activity" class="item"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoạt động</button>
-<button id="theme" class="item"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><span></span></button>
 </nav>
 <div id="menuItem" role="menu" aria-label="Hội thoại" hidden></div>
 <div id="main">
@@ -118,13 +150,15 @@ form textarea:focus-visible { outline:none; }
 <div id="menuModel" role="menu" aria-label="Chọn model" hidden></div>
 <div id="usage" role="dialog" aria-label="Hạn mức gói" hidden></div>
 </form>
+<div id="today" hidden></div>
 <div id="ideas" hidden></div>
+<dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const sources = { telegram: "Telegram", mac: "Mac", task: "Tác vụ" };
 // view: null là hội thoại mới chưa gửi gì, "activity" là hoạt động chung, "tasks" là trang tác vụ, còn lại là id hội thoại.
-let view = null, last = 0, taskKey = "", usageKey = "", listKey = "", titles = new Map(), sending = false, models = [], model = "";
+let view = null, last = 0, taskKey = "", usageKey = "", listKey = "", titles = new Map(), sending = false, models = [], model = "", lastChat = null, running = {}, started = null;
 
 function addText(parent, text) {
   // Chỉ biến địa chỉ http(s) thành link; mọi thứ khác là văn bản thuần.
@@ -247,7 +281,10 @@ function heading() {
   $("title").textContent = view === "activity" ? "Hoạt động" : page ? "Tác vụ và trạng thái" : view === null ? "" : titles.get(view) || "Hội thoại";
   $("hello").textContent = (hour < 11 ? "Chào buổi sáng" : hour < 14 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối") + ", mình giúp gì được?";
   document.body.classList.toggle("start", view === null);
-  $("hello").hidden = $("ideas").hidden = view !== null; $("panel").hidden = !page; $("log").hidden = $("busy").hidden = $("form").hidden = page;
+  document.body.classList.toggle("page", page || view === "activity");
+  $("chatPage").setAttribute("aria-current", String(!page && view !== "activity"));
+  if (view === null || typeof view === "number") lastChat = view;
+  $("hello").hidden = $("ideas").hidden = $("today").hidden = view !== null; $("panel").hidden = !page; $("log").hidden = $("busy").hidden = $("form").hidden = page;
   $("activity").setAttribute("aria-current", String(view === "activity"));
   $("tasksPage").setAttribute("aria-current", String(page));
   for (const item of $("list").querySelectorAll(".item")) item.setAttribute("aria-current", String(Number(item.dataset.id) === view));
@@ -410,6 +447,14 @@ async function poll() {
     }
     $("busy").textContent = asked !== null && s.busy && !s.live ? "Aura đang làm…" : "";
     showTasks(s); showUsage(s.usage);
+    const before = JSON.stringify(running);
+    running = Object.fromEntries(s.tasks.map(t => [t.id, t.running]));
+    if (before !== JSON.stringify(running)) loadFinds();
+    if (started && running[started.task]) started.ran = true;
+    else if (started && (started.ran || Date.now() - started.at > 4000)) {
+      if (sheet && SHEETS[sheet].task === started.task) $("sheetNote").textContent = "Đã chạy xong. Nếu danh sách không đổi, xem lý do ở mục Hoạt động.";
+      started = null; loadFinds();
+    }
   } catch { $("busy").textContent = "Mất kết nối với Aura. Kiểm tra bằng ./aura status"; }
 }
 async function trySend(text) {
@@ -443,6 +488,7 @@ $("stop").addEventListener("click", async () => {
 $("new").addEventListener("click", () => open(null));
 $("activity").addEventListener("click", () => open("activity"));
 $("tasksPage").addEventListener("click", () => open("tasks"));
+$("chatPage").addEventListener("click", () => { if (view === "tasks" || view === "activity") open(lastChat); });
 $("menu").addEventListener("click", () => document.body.classList.toggle("closed"));
 $("search").addEventListener("input", () => loadList().catch(() => {}));
 async function renameItem(id) {
@@ -464,7 +510,8 @@ $("ideas").append(...["Tìm việc Data Analyst Intern tại ", "So sánh vé xe
 }));
 function theme(next) {
   if (next !== undefined) { document.documentElement.dataset.theme = next; try { localStorage.setItem("theme", next); } catch {} }
-  $("theme").lastChild.textContent = "Giao diện: " + ({ light: "sáng", dark: "tối" }[document.documentElement.dataset.theme] || "theo máy");
+  const name = { light: "Sáng", dark: "Tối" }[document.documentElement.dataset.theme] || "Theo máy";
+  $("theme").lastChild.textContent = name; $("theme").setAttribute("aria-label", "Giao diện: " + name);
 }
 $("theme").addEventListener("click", () => theme({ "": "light", light: "dark", dark: "" }[document.documentElement.dataset.theme] ?? ""));
 theme();
@@ -490,6 +537,150 @@ document.addEventListener("click", e => {
   if (itemButton && outside($("menuItem"), itemButton)) closeItem(false);
 });
 if (innerWidth <= 700) document.body.classList.add("closed");
+// Việc làm và săn sale: cửa sổ nổi. Mọi nội dung lấy từ web chỉ được đưa vào dưới dạng chữ.
+const SHEETS = {
+  jobs: { title: "Việc làm", task: "tim-viec", run: "Tìm việc mới", busy: "Đang tìm…", pills: [["all", "Tất cả"], ["new", "Mới"], ["saved", "Đã lưu"], ["applied", "Đã nộp"], ["hidden", "Đã ẩn"]] },
+  deals: { title: "Săn sale", task: "san-sale", run: "Kiểm tra giá", busy: "Đang xem giá…", pills: [["all", "Tất cả"], ["trang", "Vé xe"], ["may_bay", "Máy bay"], ["shop", "Shopee, khác"], ["hit", "Đạt mục tiêu"]] },
+};
+let finds = { jobs: { items: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
+let seen = new Set(); try { seen = new Set(JSON.parse(localStorage.getItem("seenJobs") || "[]")); } catch {}
+const el = (tag, cls, ...children) => { const n = node(tag, ...children); if (cls) n.className = cls; return n; };
+const icon = id => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + id); s.append(u); return s; };
+const hue = text => { let h = 7; for (const c of text) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+const tint = (n, text) => { n.style.setProperty("--h", hue(text)); return n; };
+const money = n => n.toLocaleString("vi-VN") + "đ";
+const dayText = iso => { const d = new Date(iso + "T00:00"); return isNaN(d) ? iso : d.toLocaleDateString("vi-VN"); };
+const act = (text, run, pressed) => { const b = node("button", text); b.type = "button"; if (pressed !== undefined) b.setAttribute("aria-pressed", String(pressed)); b.addEventListener("click", run); return b; };
+const askAura = text => { $("sheet").close(); if (typeof view !== "number") open(null); $("text").value = text; $("text").focus(); };
+async function loadFinds() {
+  try {
+    const data = await (await fetch("/api/finds")).json(), key = JSON.stringify([data, running]);
+    if (key === findsKey) return;
+    findsKey = key; finds = data; badges();
+    // Đang gõ trong biểu mẫu thì chỉ thay thẻ, không dựng lại cột bên.
+    if (sheet) drawSheet($("aside").contains(document.activeElement));
+  } catch {}
+}
+function badges() {
+  const fresh = finds.jobs.items.filter(j => !j.cu && !j.dau && !seen.has(j.link)).length, hits = finds.deals.items.filter(d => d.hit && !d.expired).length;
+  $("jobsPage").lastChild.textContent = fresh || ""; $("dealsPage").lastChild.textContent = hits || "";
+  const box = (id, name, title, note) => { const b = node("button", icon(id), node("div", title, node("small", note))); b.addEventListener("click", () => openSheet(name)); return b; };
+  const jobs = finds.jobs.items.filter(j => j.dau !== "hidden").length, deals = finds.deals.items.length;
+  $("today").replaceChildren(
+    box("i-job", "jobs", fresh ? fresh + " việc mới phù hợp" : jobs ? jobs + " việc đã tìm được" : "Chưa có việc nào", finds.jobs.date ? "Tìm ngày " + dayText(finds.jobs.date) : "Bấm để tìm lần đầu"),
+    box("i-sale", "deals", hits ? hits + " mục đạt giá mong muốn" : deals ? "Đang theo dõi " + deals + " mục" : "Chưa theo dõi giá nào", hits ? "Bấm để xem giá" : "Chưa mục nào đạt mục tiêu"));
+}
+async function change(path, body) {
+  $("sheetNote").textContent = "";
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Aura": "1" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    await loadFinds(); return true;
+  } catch (e) { $("sheetNote").textContent = e.message && !/fetch|JSON/i.test(e.message) ? e.message : "Chưa lưu được, hãy thử lại."; return false; }
+}
+function salary(j) {
+  const unit = j.don_vi_luong === "usd" ? " USD" : " triệu", f = n => n.toLocaleString("vi-VN"), a = j.luong_min, b = j.luong_max;
+  return a == null && b == null ? "Không ghi lương" : a == null ? "Tới " + f(b) + unit : b == null ? "Từ " + f(a) + unit : f(a) + " đến " + f(b) + unit;
+}
+function jobCard(j) {
+  const ring = el("div", "ring", String(j.diem ?? "?")), score = j.diem || 0; ring.style.setProperty("--used", score + "%"); ring.title = "Điểm phù hợp với tiêu chí của bạn";
+  const tags = el("div", "tags", ...(j.ky_nang || []).slice(0, 8).map(k => tint(el("span", "c", k), k)));
+  if (j.tu_xa) tags.append(node("span", "Từ xa"));
+  if (j.kinh_nghiem_min != null) tags.append(node("span", j.kinh_nghiem_min ? "Từ " + j.kinh_nghiem_min + " năm kinh nghiệm" : "Không cần kinh nghiệm"));
+  const mark = m => change("/api/job", { text: j.link, mark: j.dau === m ? "" : m });
+  const go = link(j.link, "Xem tin gốc"); go.className = "solid";
+  const why = node("details", node("summary", "Vì sao " + score + " điểm"), node("ul", ...(j.ly_do || []).map(t => node("li", t))));
+  return el("article", "card", el("div", "in",
+    el("div", "top", tint(el("div", "logo", (j.cong_ty || "?").replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), j.cong_ty || ""),
+      node("div", node("h4", j.tieu_de || "Không có tên"), el("div", "sub", [j.cong_ty, j.dia_diem, salary(j)].filter(Boolean).join(" · ")), el("div", "sub", [j.trang, j.han_nop ? "Hạn nộp " + dayText(j.han_nop) : "Không ghi hạn nộp", j.cu ? "Từ lần tìm trước" : j.moi ? "Mới" : ""].filter(Boolean).join(" · "))), ring),
+    tags, el("div", "acts", go, act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act(j.dau === "applied" ? "Đã nộp" : "Đánh dấu đã nộp", () => mark("applied"), j.dau === "applied"), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden")), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
+}
+function spark(d) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), all = d.history.map(h => h[1]).concat(d.target || []), lo = Math.min(...all), span = Math.max(...all) - lo || 1, t0 = d.history[0][0], width = d.history.at(-1)[0] - t0 || 1;
+  const y = p => (34 - (p - lo) / span * 30).toFixed(1), line = (cls, dd) => { const p = document.createElementNS(ns, "path"); p.setAttribute("d", dd); p.setAttribute("class", cls); p.setAttribute("vector-effect", "non-scaling-stroke"); s.append(p); };
+  s.setAttribute("viewBox", "0 0 400 38"); s.setAttribute("preserveAspectRatio", "none"); s.setAttribute("class", "spark"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Lịch sử giá, đường đứt là giá mong muốn");
+  if (d.target) line("goal", "M0 " + y(d.target) + "H400");
+  line("", d.history.map((h, i) => (i ? "L" : "M") + ((h[0] - t0) / width * 400).toFixed(1) + " " + y(h[1])).join("")); return s;
+}
+function dealCard(d) {
+  const kind = { trang: ["i-bus", "Vé xe"], may_bay: ["i-plane", "Máy bay"], shopee: ["i-sale", "Shopee"], thu_cong: ["i-sale", "Tự ghi giá"] }[d.type] || ["i-sale", d.type];
+  const flag = d.expired ? "Đã qua ngày đi" : d.hit ? "★ Đạt giá mong muốn" : d.drop >= 5 ? "↓ Giảm " + d.drop + "% so với giá thường thấy" : "";
+  const acts = el("div", "acts");
+  if (d.link) { const go = link(d.link, "Mở trang"); go.className = "solid"; acts.append(go); }
+  acts.append(act("Ghi giá vừa thấy", async () => { const p = prompt("Giá hiện tại của " + d.name + ", ví dụ 199k hoặc 1tr2"); if (p && p.trim()) change("/api/deal", { action: "price", id: d.id, price: p }); }),
+    act("Hỏi Aura", () => askAura("Tư vấn giúp mình mục này nên mua bây giờ hay chờ: " + d.name + (d.price ? ", giá " + money(d.price) : "") + (d.link ? " " + d.link : ""))),
+    act("Bỏ theo dõi", () => { if (confirm("Bỏ theo dõi " + d.name + "?")) change("/api/deal", { action: "remove", id: d.id }); }));
+  const facts = [d.target ? "Mong muốn " + money(d.target) : "", d.usual ? "Thường thấy " + money(d.usual) : "", d.low ? "Thấp nhất 90 ngày " + money(d.low) : ""].filter(Boolean);
+  const body = el("div", "in", el("div", "top", tint(el("div", "logo", icon(kind[0])), kind[1]),
+    node("div", node("h4", d.name), el("div", "sub", [kind[1], d.day ? "Ngày đi " + (d.day.length === 7 ? d.day.slice(5) + "/" + d.day.slice(0, 4) : dayText(d.day)) : "", d.sample ? "Mục mẫu" : "", d.note].filter(Boolean).join(" · "))),
+    el("div", "price", d.price ? money(d.price) : "Chưa có giá", node("small", d.at ? "xem lúc " + new Date(d.at * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : ""))));
+  if (d.history.length > 1) body.append(spark(d));
+  body.append(el("div", "tags", ...facts.map(t => node("span", t))));
+  if (d.error) body.append(el("div", "sub", "Lần xem giá gần nhất lỗi: " + d.error));
+  body.append(acts);
+  return el("article", "card" + (d.hit && !d.expired ? " hit" : ""), ...(flag ? [el("div", "flag", flag)] : []), body);
+}
+function shown(items) {
+  if (sheet === "deals") return items.filter(d => pill === "all" || (pill === "hit" ? d.hit && !d.expired : pill === "shop" ? ["shopee", "thu_cong"].includes(d.type) : d.type === pill));
+  const q = query.trim().toLowerCase();
+  return items.filter(j => (pill === "all" ? j.dau !== "hidden" : pill === "new" ? !j.cu && j.moi && j.dau !== "hidden" : j.dau === pill)
+    && (!picked.place.size || picked.place.has(j.dia_diem)) && (!picked.site.size || picked.site.has(j.trang))
+    && (!q || [j.tieu_de, j.cong_ty, ...(j.ky_nang || [])].join(" ").toLowerCase().includes(q)));
+}
+function checks(title, key, field) {
+  const count = new Map(); for (const j of finds.jobs.items) if (j[field]) count.set(j[field], (count.get(j[field]) || 0) + 1);
+  return [node("h3", title), ...[...count].sort((a, b) => b[1] - a[1]).map(([name, n]) => {
+    const box = node("input"); box.type = "checkbox"; box.checked = picked[key].has(name);
+    box.addEventListener("change", () => { picked[key][box.checked ? "add" : "delete"](name); drawSheet(true); });
+    return node("label", box, name, node("span", String(n)));
+  })];
+}
+function jobsAside() {
+  const find = node("input"); find.type = "search"; find.placeholder = "Vị trí, công ty, kỹ năng"; find.value = query; find.setAttribute("aria-label", "Tìm trong danh sách việc");
+  find.addEventListener("input", () => { query = find.value; drawSheet(true); });
+  const out = [node("div", node("h3", "Bộ lọc"), find, ...checks("Địa điểm", "place", "dia_diem"), ...checks("Trang tuyển dụng", "site", "trang"))];
+  const goal = node("div", node("h3", "Đang tìm"), node("ul", ...finds.jobs.wanted.map(w => node("li", w))));
+  if (finds.jobs.missing.length) goal.append(node("h3", "Tiêu chí còn thiếu"), node("ul", ...finds.jobs.missing.map(w => node("li", w))));
+  return [...out, goal];
+}
+function dealsAside() {
+  const input = (name, hint) => { const n = node("input"); n.name = name; n.placeholder = hint; n.setAttribute("aria-label", hint); return n; };
+  const type = node("select", ...[["trang", "Vé xe (Vexere)"], ["may_bay", "Vé máy bay"], ["thu_cong", "Shopee hoặc món khác"]].map(([v, t]) => { const o = node("option", t); o.value = v; return o; }));
+  type.name = "type"; type.setAttribute("aria-label", "Loại");
+  const url = input("link", "Link trang"), from = input("from", "Sân bay đi (SGN)"), to = input("to", "Sân bay đến (HAN)"), day = input("day", "Ngày, 2027-01-20"), hint = node("p"), save = node("button", "Theo dõi"); save.className = "solid";
+  const form = node("form", node("h3", "Theo dõi mục mới"), type, input("name", "Tên, ví dụ Xe đi Đà Lạt"), url, from, to, day, input("price", "Mua khi dưới, ví dụ 200k"), save, hint);
+  const fit = () => { const fly = type.value === "may_bay"; url.hidden = fly; from.hidden = to.hidden = day.hidden = !fly; hint.textContent = { trang: "Aura tự xem giá trên trang tuyến của Vexere.", may_bay: "Cần khóa Travelpayouts thì Aura mới tự xem được giá.", thu_cong: "Shopee không cho công cụ tự đọc giá, nên bạn tự ghi giá; Aura lưu lịch sử và so với mục tiêu." }[type.value]; };
+  hint.style.marginTop = "8px"; type.addEventListener("change", fit); fit();
+  form.addEventListener("submit", async e => { e.preventDefault(); if (await change("/api/deal", { action: "add", ...Object.fromEntries(new FormData(form)), ...(type.value === "may_bay" ? { link: "" } : { from: "", to: "", day: "" }) })) $("aside").replaceChildren(...dealsAside()); });
+  return [form];
+}
+function drawSheet(keepAside) {
+  const info = SHEETS[sheet], data = finds[sheet], rows = shown(data.items), busy = running[info.task];
+  $("sheetTitle").textContent = info.title;
+  $("sheetInfo").textContent = sheet === "jobs" ? rows.length + " tin" + (data.date ? " · tìm ngày " + dayText(data.date) : "") : rows.length + " mục đang theo dõi";
+  $("sheetRun").textContent = busy ? info.busy : info.run; $("sheetRun").disabled = !!busy || running[info.task] === undefined;
+  $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name, () => { pill = id; drawSheet(true); }, pill === id)));
+  const none = el("div", "none", node("b", data.items.length ? "Không có mục nào khớp bộ lọc" : sheet === "jobs" ? "Chưa có việc nào" : "Chưa theo dõi mục nào"), data.items.length ? "Thử bỏ bớt bộ lọc." : sheet === "jobs" ? "Bấm Tìm việc mới để Aura tìm lần đầu." : "Thêm mục ở cột bên cạnh.");
+  const at = $("cards").scrollTop, opened = new Set([...$("cards").querySelectorAll("details[open]")].map(n => n.dataset.key));
+  $("cards").replaceChildren(...(rows.length ? rows.map(r => { const c = sheet === "jobs" ? jobCard(r) : dealCard(r), more = c.querySelector("details"); if (more) { more.dataset.key = r.link; more.open = opened.has(r.link); } return c; }) : [none]));
+  $("cards").scrollTop = at;
+  if (!keepAside) $("aside").replaceChildren(...(sheet === "jobs" ? jobsAside() : dealsAside()));
+}
+function openSheet(name) {
+  sheet = name; pill = "all"; query = ""; picked = { place: new Set(), site: new Set() }; $("sheetNote").textContent = "";
+  $(name + "Page").setAttribute("aria-current", "true"); drawSheet(); $("cards").scrollTop = 0; $("sheet").showModal(); loadFinds();
+  if (name === "jobs") { for (const j of finds.jobs.items) seen.add(j.link); try { localStorage.setItem("seenJobs", JSON.stringify([...seen].slice(-500))); } catch {} badges(); }
+}
+$("sheet").addEventListener("close", () => { sheet = null; for (const id of ["jobsPage", "dealsPage"]) $(id).removeAttribute("aria-current"); });
+$("sheet").addEventListener("click", e => { if (e.target === $("sheet")) $("sheet").close(); });
+$("shut").addEventListener("click", () => $("sheet").close());
+$("jobsPage").addEventListener("click", () => openSheet("jobs")); $("dealsPage").addEventListener("click", () => openSheet("deals"));
+$("sheetRun").addEventListener("click", async () => {
+  const info = SHEETS[sheet];
+  if (sheet === "jobs" && !confirm("Tìm việc mới dùng một lượt Claude dài, tính vào hạn mức gói Pro, và có thể mất tới 25 phút. Tìm ngay?")) return;
+  try { await post("/api/send", { text: "/chay " + info.task }); started = { task: info.task, at: Date.now() }; $("sheetNote").textContent = "Đang chạy, bạn cứ đóng cửa sổ này và làm việc khác."; await poll(); if (sheet) drawSheet(true); } catch { $("sheetNote").textContent = "Chưa chạy được, hãy thử lại."; }
+});
+badges(); loadFinds(); setInterval(loadFinds, 15000);
 loadList().then(d => open(d.current)).catch(() => open(null));
 setInterval(() => { poll(); loadList().catch(() => {}); }, 2000);
 </script>

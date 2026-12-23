@@ -4,6 +4,7 @@ import json
 import os
 import plistlib
 import sqlite3
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ os.environ["AURA_SECRETS"] = str(TMP / "cfg" / "secrets.json")
 os.environ["HOME"] = str(TMP)
 os.environ["AURA_CLAUDE_BIN"] = str(Path(__file__).with_name("fake_claude.py"))
 
-from aura_core import __main__ as cli, app as app_module, claude, paths, tasks  # noqa: E402
+from aura_core import __main__ as cli, app as app_module, claude, finds, paths, tasks  # noqa: E402
 from aura_core.notify import Telegram, TelegramError, plain, split_text  # noqa: E402
 from aura_core.store import Store  # noqa: E402
 from aura_core.web import make_server  # noqa: E402
@@ -413,6 +414,10 @@ class AppTests(Base):
         for name, code in (("opus", 200), ("fable", 400)):
             self.assertEqual(request("POST", "/api/model", json.dumps({"text": name}), **{"X-Aura": "1"})[0], code)
         self.assertEqual(self.app.chat_model(), "claude-opus-5-6")
+        self.assertEqual(set(json.loads(request("GET", "/api/finds")[1])), {"jobs", "deals"})
+        for path in ("/api/job", "/api/deal"):
+            self.assertEqual(request("POST", path, "{}")[0], 403)
+            self.assertEqual(request("POST", path, "{}", **{"X-Aura": "1"})[0], 422)
         self.assertEqual(request("POST", "/api/delete", about)[0], 403)
         self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 200)
         self.assertEqual(request("GET", f"/api/state?conversation={conversation}")[0], 404)
@@ -468,6 +473,58 @@ class TelegramHttpTests(Base):
         sent = [b for m, b in seen if m == "sendMessage"]
         self.assertEqual([(b["chat_id"], b["text"]) for b in sent], [(42, "trả lời: chào")])
         self.assertEqual(self.store.get("telegram_offset"), "6")
+
+
+class FindsTests(Base):
+    LINK = "https://www.topcv.vn/viec-lam/a/1.html"
+
+    def setUp(self):
+        super().setUp()
+        self.folder = Path(tempfile.mkdtemp(dir=TMP))
+        self.write_jobs([{"tieu_de": "Data Intern", "link": self.LINK, "diem": 90},
+                         {"tieu_de": "Độc", "link": "javascript:alert(1)", "diem": 99},
+                         {"tieu_de": "BA Intern", "link": "https://itviec.com/b", "diem": 95}])
+
+    def write_jobs(self, rows):
+        (self.folder / "ket-qua").mkdir(exist_ok=True)
+        (self.folder / "ket-qua" / "moi-nhat.json").write_text(json.dumps({"ngay": "2026-12-23", "tin": rows}), "utf-8")
+
+    def titles(self):
+        return [(j["tieu_de"], j["cu"], j["dau"]) for j in finds.jobs(self.store, self.folder)["items"]]
+
+    def test_jobs_empty(self):
+        self.assertEqual(finds.jobs(self.store, self.folder / "khong-co")["items"], [])
+
+    def test_saved_job_survives_next_search(self):
+        self.assertEqual(self.titles(), [("BA Intern", False, ""), ("Data Intern", False, "")])
+        finds.mark_job(self.store, self.LINK, "saved", self.folder)
+        finds.mark_job(self.store, "https://itviec.com/b", "hidden", self.folder)
+        self.write_jobs([{"tieu_de": "Mới", "link": "https://itviec.com/c", "diem": 10}])
+        self.assertEqual(self.titles(), [("Mới", False, ""), ("Data Intern", True, "saved")])
+        finds.mark_job(self.store, self.LINK, "", self.folder)
+        self.assertEqual(self.titles(), [("Mới", False, "")])
+        for link, mark in ((self.LINK, "saved"), ("https://itviec.com/c", "lạ")):
+            with self.assertRaises(finds.FindError):
+                finds.mark_job(self.store, link, mark, self.folder)
+
+    def test_deals(self):
+        folder = self.folder / "san-sale"
+        shutil.copytree(finds.DEALS / "scripts", folder / "scripts")
+        self.assertEqual(finds.deals(folder)["items"], [])
+        add = {"action": "add", "type": "thu_cong", "name": "Tai nghe", "price": "300k", "link": "https://shopee.vn/x"}
+        finds.change_deal(add, folder)
+        item = next(d for d in finds.deals(folder)["items"] if d["name"] == "Tai nghe")
+        self.assertEqual((item["target"], item["price"], item["hit"]), (300000, None, False))
+        for price in ("400k", "290k"):
+            finds.change_deal({"action": "price", "id": item["id"], "price": price}, folder)
+        item = next(d for d in finds.deals(folder)["items"] if d["id"] == item["id"])
+        self.assertEqual((item["price"], item["usual"], item["low"], item["hit"], len(item["history"])), (290000, 400000, 290000, True, 2))
+        for bad in ({**add, "name": ""}, {**add, "price": "abc"}, {**add, "type": "trang", "link": "https://evil.com/"},
+                    {"action": "price", "id": "--help", "price": "1k"}, {"action": "price", "id": item["id"], "price": "-1"}, {}):
+            with self.assertRaises(finds.FindError, msg=str(bad)):
+                finds.change_deal(bad, folder)
+        finds.change_deal({"action": "remove", "id": item["id"]}, folder)
+        self.assertNotIn("Tai nghe", [d["name"] for d in finds.deals(folder)["items"]])
 
 
 class MiscTests(unittest.TestCase):

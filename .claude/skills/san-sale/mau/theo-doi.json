@@ -1,0 +1,27 @@
+[
+  {
+    "id": "mau-sg-dalat",
+    "loai": "trang",
+    "ten": "Vé xe Sài Gòn đi Đà Lạt (Vexere)",
+    "muc_tieu": 180000,
+    "link": "https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-da-lat-lam-dong-129t23991.html",
+    "mau": true
+  },
+  {
+    "id": "mau-sgn-han",
+    "loai": "may_bay",
+    "ten": "Vé máy bay TP.HCM đi Hà Nội tháng 1/2027",
+    "muc_tieu": 900000,
+    "di": "SGN",
+    "den": "HAN",
+    "ngay": "2027-01",
+    "mau": true
+  },
+  {
+    "id": "mau-shopee",
+    "loai": "thu_cong",
+    "ten": "Tai nghe trên Shopee",
+    "muc_tieu": 300000,
+    "mau": true
+  }
+]

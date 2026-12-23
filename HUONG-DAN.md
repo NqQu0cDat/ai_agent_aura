@@ -83,13 +83,22 @@ Trong app, câu trả lời hiện dần kèm việc Claude đang làm, và nút
 
 Trong trò chuyện, Claude tìm được trên cả web nhưng chỉ mở được trang có link do bạn gửi. Lý do: Claude đọc được `notes/`, nên nếu mở được mọi trang thì một trang độc hại có thể dụ nó gửi ghi chú của bạn ra ngoài.
 
-App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được) và chat tiếp; đổi tên hay xóa nằm trong nút "…" của từng hội thoại. Cuối thanh này là trang tác vụ và trạng thái, trang hoạt động, và nút đổi giao diện sáng, tối hoặc theo máy. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`, và được sao lưu vào `data/backup/` mỗi khi bản mới đổi cấu trúc dữ liệu; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
+App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được) và chat tiếp; đổi tên hay xóa nằm trong nút "…" của từng hội thoại. Cột biểu tượng ngoài cùng mở Việc làm, Săn sale, tác vụ và trạng thái, hoạt động, và đổi giao diện sáng, tối hoặc theo máy. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`, và được sao lưu vào `data/backup/` mỗi khi bản mới đổi cấu trúc dữ liệu; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
 Đổi model cho trò chuyện ở menu trong ô nhập, hoặc gõ `/model opus 5.5`. Mỗi câu trả lời trong app ghi rõ model đã dùng. Danh sách phiên bản nằm ở `MODELS` trong `aura_core/claude.py`, cần cập nhật khi Anthropic ra bản mới. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
 Nút nhỏ bên trái ô nhập cho biết hạn mức gần cạn nhất của gói Pro, tính cả claude.ai; bấm vào để xem đủ. Từ 80% thì nút đổi màu. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
 
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
+
+## Việc làm và Săn sale
+
+Hai mục này mở thành cửa sổ nổi trong app; bấm Esc hoặc bấm ra ngoài để đóng. Mở xem và lọc không tốn hạn mức.
+
+- **Việc làm**: các tin của lần tìm gần nhất, cộng những tin bạn đã lưu hay đánh dấu đã nộp. "Tìm việc mới" (hay `/chay tim-viec`) **tốn hạn mức gói Pro** và có thể mất tới 25 phút. Tiêu chí nằm ở `.claude/skills/tim-viec/ho-so.json`. Aura không nộp đơn thay bạn; "Đã nộp" chỉ là dấu để bạn nhớ.
+- **Săn sale**: giá hiện tại, giá mong muốn và lịch sử giá. "Kiểm tra giá" (hay `/chay san-sale`) không tốn hạn mức. Vé xe Vexere tự xem được giá; Shopee thì bạn tự ghi giá; máy bay cần khóa Travelpayouts. Ba mục có sẵn là mẫu.
+
+Kết quả và danh sách theo dõi chỉ lưu trên máy bạn, không vào git. Muốn chạy theo lịch thì đổi `enabled` của `tim-viec` hay `san-sale` thành `true` trong `config/tasks.json`.
 
 ## Thêm tác vụ theo lịch
 
@@ -99,7 +108,7 @@ Sửa `config/tasks.json`, lưu lại là có hiệu lực, không cần khởi 
 - `type: "claude"` gửi nội dung `prompt_file` cho Claude với danh sách `tools` được phép. Claude trả lời đúng `KHONG_CO_GI_MOI` thì Aura im lặng.
 - `schedule` là `{"times": ["07:30"], "days": ["mon", "fri"]}` hoặc `{"every_minutes": 60, "between": ["08:00", "22:00"]}`.
 
-Công cụ mới (lịch, săn sale, tìm job) đặt ở `.claude/skills/<tên>/`. Script nào cần Claude thì gọi `python3 -m aura_core ask --stdin --tools WebSearch` từ thư mục gốc để dùng chung giới hạn và lớp chặn tính phí.
+Công cụ mới đặt ở `.claude/skills/<tên>/`. Script nào cần Claude thì gọi `python3 -m aura_core ask --stdin --tools WebSearch` từ thư mục gốc để dùng chung giới hạn và lớp chặn tính phí.
 
 Tác vụ `command` chạy với toàn quyền của tài khoản máy bạn, và `tools` có `Bash` thì Claude cũng vậy. Chỉ thêm thứ bạn đã đọc và tin.
 

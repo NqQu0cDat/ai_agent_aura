@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from . import finds
 from . import tasks as task_module
 from .app import MAX_TEXT, TOO_LONG
 
@@ -42,6 +43,8 @@ def make_server(app, port):
             if url.path == "/api/conversations":
                 return self._send(200, {"conversations": app.store.conversations(query.get("q", "")[:200]),
                                         "current": app.current_conversation()})
+            if url.path == "/api/finds":
+                return self._send(200, {"jobs": finds.jobs(app.store), "deals": finds.deals()})
             if url.path == "/api/state":
                 try:
                     after = int(query.get("after", 0))
@@ -51,7 +54,8 @@ def make_server(app, port):
                 if conversation and not app.store.conversation(conversation):
                     return self._send(404, {"error": "conversation"})
                 try:
-                    tasks = [{"id": t["id"], "name": t.get("name", t["id"]), "enabled": bool(t.get("enabled"))}
+                    tasks = [{"id": t["id"], "name": t.get("name", t["id"]), "enabled": bool(t.get("enabled")),
+                              "running": t["id"] in app.running}
                              for t in task_module.load_tasks()]
                 except task_module.TaskConfigError:
                     tasks = []
@@ -78,6 +82,15 @@ def make_server(app, port):
                 return self._send(400, {"error": "body"})
             if conversation is not None and not app.store.conversation(conversation):
                 return self._send(404, {"error": "conversation"})
+            if self.path in ("/api/job", "/api/deal"):
+                try:
+                    if self.path == "/api/job":
+                        finds.mark_job(app.store, text, body.get("mark"))
+                    else:
+                        finds.change_deal(body)
+                except finds.FindError as e:
+                    return self._send(422, {"error": str(e)})
+                return self._send(200, {"ok": True})
             if self.path == "/api/stop":
                 return self._send(200, {"stopped": app.cancel(lambda turn: turn.conversation == conversation)})
             if self.path == "/api/send" and len(text.strip()) > MAX_TEXT:

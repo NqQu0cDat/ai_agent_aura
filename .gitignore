@@ -9,3 +9,7 @@ secrets.json
 __pycache__/
 *.pyc
 .DS_Store
+
+# Kết quả tìm việc và danh sách săn giá là dữ liệu riêng
+/.claude/skills/tim-viec/ket-qua/
+/.claude/skills/san-sale/du-lieu/
