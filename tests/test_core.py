@@ -563,11 +563,11 @@ class FindsTests(Base):
                 finds.mark_job(self.store, link, mark, self.folder)
 
     def test_sites(self):
-        (self.folder / "ho-so.json").write_text(json.dumps({"trang_web": ["a.vn", "b.vn", "c.vn"]}))
+        (self.folder / "ho-so.json").write_text(json.dumps({"trang_web": ["a.vn", "b.vn", "c.vn"], "trang_tich_san": ["a.vn"]}))
         (self.folder / "ket-qua" / "tinh-trang.json").write_text(json.dumps({"a.vn": {"doc_duoc": True, "ngay": "2026-12-23"}}))
         def seen():
             return [(s["name"], s["on"], s["readable"]) for s in finds.jobs(self.store, self.folder)["sites"]]
-        self.assertEqual(seen(), [("a.vn", True, True), ("b.vn", True, None), ("c.vn", True, None)])
+        self.assertEqual(seen(), [("a.vn", True, True), ("b.vn", False, None), ("c.vn", False, None)])
         finds.choose_sites(["c.vn", "a.vn"], self.folder)
         self.assertEqual([on for _n, on, _r in seen()], [True, False, True])
         for bad in ([], ["evil.com"], "a.vn", None, [["a.vn"]]):

@@ -35,8 +35,13 @@
   "tuoi_tin_toi_da_ngay": 30,
   "ty_gia_usd_vnd": 26000,
   "trang_web": [
+    "vietnamworks.com",
+    "joywork.vn",
     "itviec.com",
-    "topcv.vn",
-    "vietnamworks.com"
+    "topcv.vn"
+  ],
+  "trang_tich_san": [
+    "vietnamworks.com",
+    "joywork.vn"
   ]
 }

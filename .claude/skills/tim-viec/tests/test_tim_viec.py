@@ -127,7 +127,12 @@ class T(unittest.TestCase):
             self.assertEqual(len(kq["tin"]), 2)  # bỏ tích một trang không làm mất tin cũ của trang đó
             self.assertEqual(tv.doc_json(Path(ra, "tinh-trang.json"), None), tt)
             Path(ra, "chon-trang.json").write_text("hỏng")
+            self.assertEqual(tv.trang_da_chon(dict(HS, trang_tich_san=["itviec.com"]), Path(ra)), ["itviec.com"])
             self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
+
+    def test_ho_so_that(self):
+        hs = tv.doc_ho_so(tv.GOC / "ho-so.json")
+        self.assertLessEqual(set(hs["trang_tich_san"]), set(hs["trang_web"]))
 
     def test_goi_qua_loi(self):
         """Lõi giả ghi lại tham số, kiểm tra cách gọi và cách xử lý lỗi."""

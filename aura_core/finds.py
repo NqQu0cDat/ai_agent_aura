@@ -74,8 +74,9 @@ def jobs(store, folder=JOBS):
 
 def sites(folder=JOBS):
     """Các trang tuyển dụng được phép, trang nào đang được chọn và lần gần nhất có đọc được không."""
-    allowed = _load(folder / "ho-so.json", {}).get("trang_web") or []
-    chosen = [s for s in allowed if s in _load(folder / "ket-qua" / "chon-trang.json", [])] or allowed
+    profile = _load(folder / "ho-so.json", {})
+    allowed = profile.get("trang_web") or []
+    chosen = [s for s in allowed if s in _load(folder / "ket-qua" / "chon-trang.json", [])] or profile.get("trang_tich_san") or allowed
     known = _load(folder / "ket-qua" / "tinh-trang.json", {})
     blocked = _load(folder / "ket-qua" / "moi-nhat.json", {}).get("bi_chan") or []
     return [{"name": s, "on": s in chosen, "readable": known[s]["doc_duoc"] if s in known else False if s in blocked else None,

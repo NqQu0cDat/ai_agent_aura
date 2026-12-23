@@ -19,8 +19,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 GOC = Path(__file__).resolve().parent.parent
-# CareerViet không có ở đây vì điều khoản của trang cấm công cụ tự động.
-TRANG_HO_TRO = {"itviec.com", "topcv.vn", "vietnamworks.com"}
+# Đã xem điều khoản ngày 24/12/2026. Không thêm CareerViet, JobOKO, JobsGO, HRCV, Indeed, LinkedIn:
+# điều khoản hoặc robots.txt của các trang này cấm công cụ tự động.
+TRANG_HO_TRO = {"itviec.com", "topcv.vn", "vietnamworks.com", "joywork.vn"}
 
 SO = {"type": ["number", "null"]}
 CHU = {"type": ["string", "null"]}
@@ -121,7 +122,7 @@ def doc_json(tep, mac_dinh):
 def trang_da_chon(hs, ra):
     """Trang người dùng tích trong app. hs["trang_web"] vẫn là toàn bộ trang được phép, để tin cũ không bị mất."""
     chon = doc_json(ra / "chon-trang.json", [])
-    return [d for d in hs["trang_web"] if d in chon] or hs["trang_web"]
+    return [d for d in hs["trang_web"] if d in chon] or hs.get("trang_tich_san") or hs["trang_web"]
 
 
 def ghi_tinh_trang(ra, trang, tho, hom_nay):
@@ -144,7 +145,7 @@ def cau_lenh(hs, hom_nay):
 
 Cách làm:
 - Dùng WebSearch, giới hạn ở các trang: {", ".join(hs["trang_web"])}. Ưu tiên trang danh sách việc làm và tin mới.
-- Mở trang danh sách, chọn tin hợp tiêu chí, rồi mở từng tin gốc để kiểm tra. Mở tối đa {n + 8} trang tổng cộng.
+- Mở trang danh sách, chọn tin hợp tiêu chí, rồi mở từng tin gốc để kiểm tra. Mở tối đa {n + 8} trang tổng cộng, và không quá 10 trang ở cùng một tên miền.
 - Trang nào từ chối truy cập (ví dụ lỗi 403) ngay lần đầu thì ghi tên miền vào bi_chan, không mở trang đó nữa, và chỉ dùng những gì WebSearch cho thấy về tin ở trang đó. Khi ấy dùng thêm vài lượt WebSearch với tên vị trí và địa điểm khác nhau.
 - link là địa chỉ của chính tin đó, lấy nguyên văn từ kết quả tìm kiếm hoặc trang đã mở, không phải trang danh sách, không tự ghép.
 - xac_minh là true chỉ khi bạn đã mở được trang gốc của tin. Tin chỉ thấy trong kết quả tìm kiếm thì xac_minh là false.
