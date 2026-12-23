@@ -7,6 +7,7 @@ import shutil
 import ssl
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 
 log = logging.getLogger("aura")
@@ -68,6 +69,19 @@ class Telegram:
                                 (body.get("parameters") or {}).get("retry_after")) from None
         except (OSError, ValueError, KeyError) as e:
             raise TelegramError(f"Không kết nối được Telegram ({type(e).__name__})") from None
+
+    def download(self, file_id, limit):
+        """Tải một tệp người dùng gửi cho bot. Địa chỉ tải cũng chứa token nên không đưa vào lỗi."""
+        path = self.call("getFile", file_id=file_id).get("file_path") or ""
+        try:
+            with urllib.request.urlopen(f"{self.base}/file/bot{self.token}/{urllib.parse.quote(path)}", timeout=60,
+                                        context=self.context) as response:
+                data = response.read(limit + 1)
+        except (OSError, ValueError) as e:
+            raise TelegramError(f"Không tải được tệp từ Telegram ({type(e).__name__})") from None
+        if len(data) > limit:
+            raise TelegramError("Tệp quá lớn")
+        return data
 
     def send(self, text):
         for part in split_text(text):

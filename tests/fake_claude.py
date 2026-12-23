@@ -21,6 +21,9 @@ def out(**event):
 
 
 prompt = sys.stdin.read()
+if "--input-format" in sys.argv:
+    content = json.loads(prompt)["message"]["content"]
+    prompt = content[-1]["text"] + f" [{sum(c['type'] == 'image' for c in content)} ảnh]"
 model = sys.argv[sys.argv.index("--model") + 1]
 if mode == "stale" and "--resume" in sys.argv:
     print("No conversation found with session ID: x", file=sys.stderr)

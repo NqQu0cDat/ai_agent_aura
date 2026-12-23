@@ -20,6 +20,7 @@ import time
 from datetime import datetime
 from urllib.parse import urlparse
 
+from . import images as image_files
 from .paths import CLAUDE_SETTINGS, DATA, ROOT
 
 ALLOWED_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
@@ -195,7 +196,7 @@ def limit_fetch(tools, text):
 
 
 def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=None,
-                  json_schema=None, system=None, stream=False):
+                  json_schema=None, system=None, stream=False, images=False):
     # Tên công cụ không kèm phạm vi, ví dụ "Edit(./notes/**)" thành "Edit".
     names = list(dict.fromkeys([re.sub(r"\(.*", "", t) for t in tools] + ["Skill"]))
     command = [claude_bin, "-p", "--output-format", "stream-json", "--verbose",
@@ -213,6 +214,8 @@ def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=
         command += ["--append-system-prompt", system]
     if stream:
         command.append("--include-partial-messages")
+    if images:
+        command += ["--input-format", "stream-json"]
     return command
 
 
@@ -310,7 +313,7 @@ class ClaudeRunner:
             raise LimitError("Đã đạt giới hạn số lượt Claude chạy theo lịch mỗi ngày trong config/aura.json.")
 
     def run(self, prompt, kind="chat", tools=None, resume=None, model=None, max_turns=None, timeout=None,
-            json_schema=None, system=None, turn=None):
+            json_schema=None, system=None, turn=None, images=()):
         """Trả về (câu trả lời, mã phiên).
 
         Có hai làn, mỗi làn một lượt gọi một lúc, kể cả giữa nhiều tiến trình: trò chuyện, và việc nền.
@@ -318,6 +321,10 @@ class ClaudeRunner:
         """
         DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         streaming, turn = turn is not None, turn or Turn()
+        pictures = image_files.blocks(images)
+        if pictures:
+            content = pictures + [{"type": "text", "text": prompt}]
+            prompt = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
         with open(DATA / ("chat.lock" if kind == "chat" else "claude.lock"), "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if turn.cancelled.is_set():
@@ -327,7 +334,7 @@ class ClaudeRunner:
             self._check_auth(claude_bin)
             command = build_command(claude_bin, self.config,
                                     self.config["chat_tools"] if tools is None else tools,
-                                    resume, model, max_turns, json_schema, system, streaming)
+                                    resume, model, max_turns, json_schema, system, streaming, bool(pictures))
             started, status = time.time(), "error"
             try:
                 result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"], turn)

@@ -108,10 +108,15 @@ form textarea:focus-visible { outline:none; }
 .logo { flex:none; width:42px; height:42px; border-radius:12px; display:grid; place-items:center; font-weight:700; font-size:18px; background:hsl(var(--h) 45% 42%); color:#fff; } .logo .ic { width:21px; height:21px; }
 .ring { flex:none; width:50px; height:50px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; background:radial-gradient(closest-side, var(--panel) 79%, transparent 81%), conic-gradient(var(--accent) var(--used), var(--line) 0); }
 .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .tags span { font-size:12px; border-radius:12px; padding:2px 10px; background:var(--hover); } .tags .c { background:light-dark(hsl(var(--h) 55% 90%), hsl(var(--h) 32% 26%)); color:light-dark(hsl(var(--h) 60% 24%), hsl(var(--h) 60% 82%)); }
-.acts { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:12px; } .acts button, .acts a { font-size:13px; border-radius:16px; padding:4px 13px; color:var(--text); text-decoration:none; border:1px solid var(--line); background:none; } .acts button:hover, .acts a:hover { background:var(--hover); } .acts .solid { background:var(--accent); color:var(--panel); border-color:transparent; } .acts .solid:hover { background:var(--accent); opacity:.9; } .acts [aria-pressed=true] { background:var(--mine); border-color:transparent; } .acts details { margin-left:auto; font-size:13px; }
+.tags .warn { background:light-dark(#fbe9c6, #4a3a17); color:light-dark(#6b4a00, #f0cf85); } .acts { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:12px; } .acts button, .acts a { font-size:13px; border-radius:16px; padding:4px 13px; color:var(--text); text-decoration:none; border:1px solid var(--line); background:none; } .acts button:hover, .acts a:hover { background:var(--hover); } .acts .solid { background:var(--accent); color:var(--panel); border-color:transparent; } .acts .solid:hover { background:var(--accent); opacity:.9; } .acts [aria-pressed=true] { background:var(--mine); border-color:transparent; } .acts details { margin-left:auto; font-size:13px; }
 .card details { color:var(--muted); font-size:13px; margin-top:10px; } .card summary { cursor:pointer; } .card details ul { margin:6px 0 0; padding-left:18px; }
 .flag { padding:5px 16px; font-size:13px; font-weight:600; text-align:center; background:var(--mine); } .hit { background:var(--good); border-color:transparent; } .hit .acts button { border-color:light-dark(#b5d3b1, #4b7553); } .hit .flag { background:none; color:var(--goodline); border-bottom:1px solid light-dark(#cbe3c8, #35573e); }
 .price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
+#attach { border:0; background:none; color:var(--muted); padding:5px 7px; display:flex; } #attach:hover { background:var(--hover); color:var(--text); }
+#shotNote { margin:0; padding:0 6px 6px; font-size:13px; color:var(--muted); } #shotNote:empty { display:none; } #shots { display:flex; flex-wrap:wrap; gap:8px; padding:2px 4px 10px; } #shots[hidden] { display:none; } #shots div { position:relative; } #shots img { display:block; width:64px; height:64px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
+#shots button { position:absolute; top:-7px; right:-7px; width:22px; height:22px; padding:0; border-radius:50%; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:11px; line-height:1; } .drop form { border-color:var(--accent); outline:3px solid var(--mine); }
+.pics { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; } .pics button { border:0; padding:0; background:none; border-radius:10px; overflow:hidden; cursor:zoom-in; } .pics img { display:block; height:150px; min-width:60px; max-width:230px; object-fit:cover; border-radius:10px; }
+#zoom { border:0; padding:0; background:none; max-width:94vw; max-height:94vh; } #zoom::backdrop { background:rgb(0 0 0 / .75); } #zoom img { display:block; max-width:94vw; max-height:94vh; border-radius:10px; cursor:zoom-out; }
 .none { margin:auto; text-align:center; color:var(--muted); max-width:360px; padding:30px 0; } .none b { display:block; color:var(--text); font-size:17px; margin-bottom:4px; } #sheetNote { padding:8px 24px; background:var(--mine); font-size:13px; } #sheetNote:empty { display:none; }
 #today { display:flex; gap:10px; padding:0 var(--gutter); margin-bottom:12px; } #today button { flex:1; display:flex; align-items:center; gap:12px; text-align:left; color:var(--text); border-radius:14px; padding:11px 14px; } #today button:hover { background:var(--hover); } #today .ic { width:22px; height:22px; color:var(--accent); } #today small { display:block; color:var(--muted); font-size:12px; }
 @media (max-width:760px) { #sheetBody { display:block; overflow-y:auto; } #cards, #aside { overflow:visible; padding:14px 14px 0; } #sheet header { padding-left:16px; } .pills { padding:0 16px 12px; } }
@@ -123,7 +128,7 @@ form textarea:focus-visible { outline:none; }
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol></svg>
+<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol><symbol id="i-photo" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="m3 13 3.5-3 2.5 2 3-3.5 3.5 3.5"/></symbol></svg>
 <nav id="rail" aria-label="Các mục"><b aria-hidden="true">A</b>
 <button id="chatPage"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
 <button id="jobsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-job"/></svg>Việc làm<i></i></button>
@@ -145,13 +150,17 @@ form textarea:focus-visible { outline:none; }
 <main id="log" aria-live="polite"></main>
 <div id="busy"></div>
 <form id="form">
+<div id="shots" aria-label="Ảnh sẽ gửi" hidden></div>
+<p id="shotNote" role="status"></p>
+<input type="file" id="pick" accept="image/*" multiple hidden>
 <textarea id="text" rows="2" placeholder="Nhắn cho Aura" aria-label="Tin nhắn"></textarea>
-<div id="bar"><button type="button" id="limit" aria-haspopup="dialog" aria-expanded="false" aria-label="Hạn mức gói"><i></i><span></span></button><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button type="button" id="stop" hidden>Dừng</button><button id="send">Gửi</button></div>
+<div id="bar"><button type="button" id="attach" aria-label="Thêm ảnh" title="Thêm ảnh (hoặc dán, kéo thả)"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg></button><button type="button" id="limit" aria-haspopup="dialog" aria-expanded="false" aria-label="Hạn mức gói"><i></i><span></span></button><button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><b id="modelName"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><button type="button" id="stop" hidden>Dừng</button><button id="send">Gửi</button></div>
 <div id="menuModel" role="menu" aria-label="Chọn model" hidden></div>
 <div id="usage" role="dialog" aria-label="Hạn mức gói" hidden></div>
 </form>
 <div id="today" hidden></div>
 <div id="ideas" hidden></div>
+<dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
@@ -258,16 +267,21 @@ function showLive(live) {
   if (live.text !== liveText) { box.firstChild.replaceWith(markdown(live.text)); liveText = live.text; }
   if ($("step").textContent !== live.activity) $("step").textContent = live.activity;
 }
-function show(m) {
+function show(m, atEnd) {
   const box = document.createElement("div"), meta = document.createElement("small");
   box.className = "msg " + m.role;
   meta.textContent = new Date(m.ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " · " + (sources[m.source] || m.source) + (m.model ? " · " + m.model : "");
+  if (m.images.length) box.append(el("div", "pics", ...m.images.map(name => {
+    const img = node("img"), b = node("button", img); img.src = "/api/image/" + name; img.alt = "Ảnh đã gửi"; b.type = "button";
+    img.addEventListener("load", () => { if (atEnd) $("log").scrollTop = $("log").scrollHeight; });
+    b.addEventListener("click", () => { $("zoom").firstChild.src = img.src; $("zoom").showModal(); }); return b;
+  })));
   if (m.role === "assistant" && m.source === "mac" && typeof view === "number") box.append(markdown(m.text)); else addText(box, m.text);
   box.append(meta); $("log").append(box);
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Aura": "1" }, body: JSON.stringify(body) });
-  if (!r.ok) throw Object.assign(new Error(), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error), { status: r.status });
   return r.json();
 }
 function open(next) {
@@ -440,7 +454,7 @@ async function poll() {
     if (asked !== view || after !== last) return;
     if (typeof asked === "number" || asked === "activity") {
       const log = $("log"), atEnd = !after || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-      for (const m of s.messages) { show(m); last = m.id; }
+      for (const m of s.messages) { show(m, atEnd); last = m.id; }
       showLive(s.live);
       if ((s.messages.length || s.live) && atEnd) log.scrollTop = log.scrollHeight;
       if (s.live) { clearTimeout(fast); fast = setTimeout(poll, 400); }
@@ -457,26 +471,67 @@ async function poll() {
     }
   } catch { $("busy").textContent = "Mất kết nối với Aura. Kiểm tra bằng ./aura status"; }
 }
-async function trySend(text) {
+async function trySend(text, images = []) {
   if (sending) return false;
   sending = true;
-  const from = view, command = text.startsWith("/");
+  const from = view, command = text.startsWith("/") && !images.length;
   try {
-    const r = await post("/api/send", { text, conversation: typeof view === "number" && !command ? view : null });
+    const r = await post("/api/send", { text, images, conversation: typeof view === "number" && !command ? view : null });
     await loadList();
     if (from === view) {
       const next = text === "/moi" ? null : command ? "activity" : r.conversation;
       if (next === view) poll(); else open(next);
     }
     return true;
-  } catch (e) { $("busy").textContent = e.status === 413 ? "Tin nhắn dài quá 100.000 ký tự nên chưa gửi. Hãy chia nhỏ ra." : "Chưa gửi được, hãy thử lại."; return false; }
+  } catch (e) { $("busy").textContent = e.status === 413 ? "Tin nhắn dài quá 100.000 ký tự nên chưa gửi. Hãy chia nhỏ ra." : e.status === 422 ? e.message : "Chưa gửi được, hãy thử lại."; return false; }
   finally { sending = false; }
 }
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const text = $("text").value.trim();
-  if (text && await trySend(text)) $("text").value = "";
+  if ((text || shots.length) && await trySend(text, shots.map(s => s.split(",")[1]))) { $("text").value = ""; shots = []; $("shotNote").textContent = ""; drawShots(); }
 });
+// Ảnh gửi kèm: thu nhỏ ngay trong app để nhẹ hạn mức, và đổi mọi định dạng máy mở được (kể cả HEIC) sang JPG.
+let shots = [];
+function drawShots() {
+  $("shots").hidden = !shots.length;
+  $("shots").replaceChildren(...shots.map((src, i) => {
+    const img = node("img"), x = node("button", "✕"); img.src = src; img.alt = "Ảnh " + (i + 1); x.type = "button"; x.setAttribute("aria-label", "Bỏ ảnh " + (i + 1));
+    x.addEventListener("click", () => { shots.splice(i, 1); drawShots(); $("text").focus(); }); return node("div", img, x);
+  }));
+}
+async function shrink(file) {
+  const img = new Image(), url = URL.createObjectURL(file);
+  try {
+    img.src = url; await img.decode();
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), c = node("canvas"), g = c.getContext("2d");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", .9);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addShots(files) {
+  $("shotNote").textContent = "";
+  for (const file of files) {
+    if (shots.length >= 5) { $("shotNote").textContent = "Mỗi tin gửi tối đa 5 ảnh."; break; }
+    try { const s = await shrink(file); if (shots.length < 5) shots.push(s); } catch { $("shotNote").textContent = "Không mở được tệp " + file.name + ". Hãy chọn tệp ảnh."; }
+  }
+  drawShots(); $("text").focus();
+}
+$("attach").addEventListener("click", () => $("pick").click());
+$("pick").addEventListener("change", async () => { const files = [...$("pick").files]; $("pick").value = ""; await addShots(files); });
+$("text").addEventListener("paste", e => {
+  const files = [...e.clipboardData.files].filter(f => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); addShots(files); }
+});
+for (const name of ["dragover", "drop", "dragleave"]) addEventListener(name, e => {
+  if (name !== "dragleave" && !e.dataTransfer.types.includes("Files")) return;
+  if (name !== "dragleave") e.preventDefault();  // thả trượt ô nhập cũng không được mở ảnh thay cho app
+  const ok = !$("form").hidden && !sheet;
+  document.body.classList.toggle("drop", name === "dragover" && ok);
+  if (name === "drop" && ok) addShots([...e.dataTransfer.files]);
+});
+$("zoom").addEventListener("click", () => $("zoom").close());
 $("text").addEventListener("keydown", e => {
   // isComposing: Enter khi đang gõ dấu tiếng Việt không được gửi tin.
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("form").requestSubmit(); }
@@ -585,6 +640,7 @@ function salary(j) {
 function jobCard(j) {
   const ring = el("div", "ring", String(j.diem ?? "?")), score = j.diem || 0; ring.style.setProperty("--used", score + "%"); ring.title = "Điểm phù hợp với tiêu chí của bạn";
   const tags = el("div", "tags", ...(j.ky_nang || []).slice(0, 8).map(k => tint(el("span", "c", k), k)));
+  if (j.xac_minh === false) tags.prepend(el("span", "warn", "Chưa xác minh còn tuyển"));
   if (j.tu_xa) tags.append(node("span", "Từ xa"));
   if (j.kinh_nghiem_min != null) tags.append(node("span", j.kinh_nghiem_min ? "Từ " + j.kinh_nghiem_min + " năm kinh nghiệm" : "Không cần kinh nghiệm"));
   const mark = m => change("/api/job", { text: j.link, mark: j.dau === m ? "" : m });
@@ -641,7 +697,8 @@ function jobsAside() {
   const out = [node("div", node("h3", "Bộ lọc"), find, ...checks("Địa điểm", "place", "dia_diem"), ...checks("Trang tuyển dụng", "site", "trang"))];
   const goal = node("div", node("h3", "Đang tìm"), node("ul", ...finds.jobs.wanted.map(w => node("li", w))));
   if (finds.jobs.missing.length) goal.append(node("h3", "Tiêu chí còn thiếu"), node("ul", ...finds.jobs.missing.map(w => node("li", w))));
-  return [...out, goal];
+  const wall = finds.jobs.blocked.length ? [node("div", node("h3", "Trang không cho đọc"), node("p", finds.jobs.blocked.join(", ") + " chặn công cụ tự động ở lần tìm gần nhất. Tin ở đó lấy từ kết quả tìm kiếm, bạn hãy mở tin gốc để xem còn tuyển không."))] : [];
+  return [...out, ...wall, goal];
 }
 function dealsAside() {
   const input = (name, hint) => { const n = node("input"); n.name = name; n.placeholder = hint; n.setAttribute("aria-label", hint); return n; };
@@ -660,7 +717,7 @@ function drawSheet(keepAside) {
   $("sheetInfo").textContent = sheet === "jobs" ? rows.length + " tin" + (data.date ? " · tìm ngày " + dayText(data.date) : "") : rows.length + " mục đang theo dõi";
   $("sheetRun").textContent = busy ? info.busy : info.run; $("sheetRun").disabled = !!busy || running[info.task] === undefined;
   $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name, () => { pill = id; drawSheet(true); }, pill === id)));
-  const none = el("div", "none", node("b", data.items.length ? "Không có mục nào khớp bộ lọc" : sheet === "jobs" ? "Chưa có việc nào" : "Chưa theo dõi mục nào"), data.items.length ? "Thử bỏ bớt bộ lọc." : sheet === "jobs" ? "Bấm Tìm việc mới để Aura tìm lần đầu." : "Thêm mục ở cột bên cạnh.");
+  const none = el("div", "none", node("b", data.items.length ? "Không có mục nào khớp bộ lọc" : sheet === "jobs" ? "Chưa có việc nào" : "Chưa theo dõi mục nào"), data.items.length ? "Thử bỏ bớt bộ lọc." : sheet === "jobs" ? data.date ? "Lần tìm ngày " + dayText(data.date) + " không ra tin nào hợp tiêu chí." : "Bấm Tìm việc mới để Aura tìm lần đầu." : "Thêm mục ở cột bên cạnh.");
   const at = $("cards").scrollTop, opened = new Set([...$("cards").querySelectorAll("details[open]")].map(n => n.dataset.key));
   $("cards").replaceChildren(...(rows.length ? rows.map(r => { const c = sheet === "jobs" ? jobCard(r) : dealCard(r), more = c.querySelector("details"); if (more) { more.dataset.key = r.link; more.open = opened.has(r.link); } return c; }) : [none]));
   $("cards").scrollTop = at;

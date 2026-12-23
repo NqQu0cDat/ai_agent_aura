@@ -57,7 +57,7 @@ def jobs(store, folder=JOBS):
             if isinstance(job, dict) and _link(job.get("link")):
                 found[job["link"]] = {**job, "cu": old, "dau": marked.get(job["link"], {}).get("mark", ""),
                                       "trang": urlparse(job["link"]).hostname.replace("www.", "")}
-    return {"date": latest.get("ngay"), "wanted": profile.get("vi_tri") or [], "missing": profile.get("con_thieu") or [],
+    return {"date": latest.get("ngay"), "wanted": profile.get("vi_tri") or [], "blocked": [str(b) for b in latest.get("bi_chan") or []], "missing": profile.get("con_thieu") or [],
             "items": sorted(found.values(), key=lambda j: (j["cu"], -(j.get("diem") or 0)))}
 
 

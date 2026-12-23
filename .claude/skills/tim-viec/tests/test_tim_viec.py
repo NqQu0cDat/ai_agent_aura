@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import sys
@@ -5,6 +7,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import tim_viec as tv
@@ -70,6 +73,35 @@ class T(unittest.TestCase):
         self.assertEqual(tv.thong_bao([dict(tin(), diem=90, moi=False)], HS), "")
         self.assertIn("topcv.vn", tv.thong_bao([dict(tin(), diem=90, moi=True)], HS))
 
+    def test_chua_xac_minh(self):
+        self.assertEqual(self.bo(tin(con_mo=None, xac_minh=False)), [])
+        self.assertEqual(self.bo(tin(con_mo=False, xac_minh=False)), ["đã đóng hoặc không xác nhận được còn mở"])
+        self.assertEqual(self.bo(tin(con_mo=None)), ["đã đóng hoặc không xác nhận được còn mở"])
+        t = dict(tin(con_mo=None, xac_minh=False), diem=90, moi=True, ly_do=[])
+        self.assertIn("Chưa xác minh", tv.thong_bao([t], HS))
+        self.assertIn("chưa xác minh", tv.bao_cao([t], [], HS, NGAY))
+
+    def tim(self, ra, ngay, *ds, bi_chan=()):
+        ho_so = Path(ra, "hs.json")
+        ho_so.write_text(json.dumps(HS), encoding="utf-8")
+        ra_chu = io.StringIO()
+        with mock.patch.object(tv, "goi_claude", return_value={"tin": list(ds), "bi_chan": list(bi_chan)}), \
+                contextlib.redirect_stdout(ra_chu):
+            self.assertEqual(tv.main(["tim", "--thong-bao", "--ho-so", str(ho_so), "--ra", ra, "--ngay", ngay]), 0)
+        return json.loads(Path(ra, "moi-nhat.json").read_text(encoding="utf-8")), ra_chu.getvalue()
+
+    def test_giu_tin_lan_truoc(self):
+        b = tin(tieu_de="Java Backend Developer", link="https://itviec.com/it-jobs/b")
+        with tempfile.TemporaryDirectory() as ra:
+            self.tim(ra, "2026-12-23", tin(), b)
+            kq, bao = self.tim(ra, "2026-12-24", bi_chan=["topcv.vn"])
+            self.assertEqual(([t["moi"] for t in kq["tin"]], kq["bi_chan"]), ([False, False], ["topcv.vn"]))
+            self.assertIn("không cho Aura đọc: topcv.vn", bao)
+            kq, bao = self.tim(ra, "2026-12-25", tin(con_mo=False))
+            self.assertEqual([t["link"] for t in kq["tin"]], [b["link"]])
+            self.assertEqual(bao, "")
+            self.assertEqual(self.tim(ra, "2027-01-07")[0]["tin"], [])
+
     def test_goi_qua_loi(self):
         """Lõi giả ghi lại tham số, kiểm tra cách gọi và cách xử lý lỗi."""
         cu = os.getcwd()
@@ -81,7 +113,7 @@ class T(unittest.TestCase):
                 (goi / "__main__.py").write_text(
                     "import json,sys\nopen('a.json','w').write(json.dumps([sys.argv[1:],sys.stdin.read()]))\n"
                     "print(json.dumps({'tin':[{'tieu_de':'x'}]}))\n", encoding="utf-8")
-                self.assertEqual(tv.goi_claude(HS, NGAY), [{"tieu_de": "x"}])
+                self.assertEqual(tv.goi_claude(HS, NGAY)["tin"], [{"tieu_de": "x"}])
                 args, nhac = json.loads(Path("a.json").read_text())
                 self.assertEqual(args[:2], ["ask", "--stdin"])
                 self.assertIn("WebSearch,WebFetch(domain:topcv.vn)", args[args.index("--tools") + 1])

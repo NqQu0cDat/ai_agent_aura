@@ -16,6 +16,8 @@ Trong khung chat của Aura bạn không chạy được lệnh: đọc `ket-qua
 
 Khi người dùng đổi tiêu chí, sửa `ho-so.json`. Điền xong mục nào thì xoá mục đó khỏi `con_thieu`. Khi `con_thieu` còn mục, nói rõ hồ sơ thiếu gì khi báo kết quả.
 
+Tin có `xac_minh` là false chỉ thấy trong kết quả tìm kiếm vì trang gốc chặn công cụ tự động: luôn nói rõ là chưa xác minh còn tuyển và đưa link. `bi_chan` là các trang đã chặn ở lần tìm gần nhất.
+
 Giới hạn bắt buộc:
 
 - Không nộp đơn, không đăng nhập, không điền biểu mẫu trên trang tuyển dụng.

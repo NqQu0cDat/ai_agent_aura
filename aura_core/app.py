@@ -11,6 +11,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
+from . import images as image_files
 from . import tasks as task_module
 from .claude import (MODELS, Cancelled, ClaudeError, ClaudeRunner, SessionMissing, Turn, clean_env, find_claude, find_model,
                      limit_fetch, model_name)
@@ -92,35 +93,43 @@ class App:
             return current["id"]
         return None
 
-    def handle_text(self, text, source, conversation="current"):
-        """conversation: "current" (Telegram), None để mở mới, hoặc id hội thoại. Trả về id đã dùng."""
+    def handle_text(self, text, source, conversation="current", images=()):
+        """conversation: "current" (Telegram), None để mở mới, hoặc id hội thoại. Trả về id đã dùng.
+
+        images là tên các tệp đã lưu. Tin có ảnh luôn là trò chuyện, không phải lệnh.
+        """
         text = text.strip()
-        if not text:
+        if not text and not images:
             return None
         if len(text) > MAX_TEXT:
             self.reply(source, TOO_LONG)
             return None
-        if text.startswith("/"):
+        if text.startswith("/") and not images:
             self.store.add_message("user", source, text)
             self.reply(source, self.run_command(text))
             return None
         if conversation == "current":
             conversation = self.current_conversation()
-        conversation = conversation or self.store.create_conversation(text)
+        conversation = conversation or self.store.create_conversation(text or "Hỏi về ảnh")
         self.store.set("conversation_id", conversation)
-        self.store.add_message("user", source, text, conversation)
+        self.store.add_message("user", source, text, conversation, images=images)
         self.pending[conversation] += 1
         model, turn = self.chat_model(), self.add_turn(conversation)
 
         def job():
             try:
-                self.chat(text, source, conversation, model, turn)
+                self.chat(text, source, conversation, model, turn, images)
             finally:
                 self.end_turn(turn)
                 self.pending[conversation] -= 1
 
         self.jobs.put(job)
         return conversation
+
+    def delete_conversation(self, conversation):
+        names = [n for m in self.store.messages_after(0, conversation, limit=-1) for n in m["images"]]
+        self.store.delete_conversation(conversation)
+        image_files.delete(names)
 
     # Lượt đang chạy
     def add_turn(self, conversation=None):
@@ -264,7 +273,7 @@ class App:
         return "\n".join(lines)
 
     # Claude
-    def chat(self, text, source, conversation, chosen, turn):
+    def chat(self, text, source, conversation, chosen, turn, images=()):
         if source == "telegram" and self.telegram:
             try:
                 self.telegram.call("sendChatAction", chat_id=self.telegram.chat_id, action="typing")
@@ -272,7 +281,8 @@ class App:
                 pass
         session = (self.store.conversation(conversation) or {}).get("session_id")
         asked = "\n".join(m["text"] for m in self.store.messages_after(0, conversation) if m["role"] == "user")
-        options = {"model": chosen, "turn": turn, "system": IN_APP if source == "mac" else None,
+        text = text or "Xem ảnh này giúp mình."
+        options = {"model": chosen, "images": images, "turn": turn, "system": IN_APP if source == "mac" else None,
                    "tools": limit_fetch(self.config["chat_tools"], asked)}
         try:
             try:
@@ -295,6 +305,8 @@ class App:
         lines, size = [], 0
         for message in reversed(self.store.messages_after(0, conversation)[:-1]):
             line = f"{'Người dùng' if message['role'] == 'user' else 'Aura'}: {message['text'][:2000]}"
+            if message["images"]:
+                line += f" [kèm {len(message['images'])} ảnh]"
             size += len(line)
             if size > limit:
                 break
@@ -333,6 +345,7 @@ class App:
             except Exception:
                 log.exception("Tác vụ %s lỗi", task["id"])
             finally:
+                self.usage_stale = True  # script cũng có thể gọi Claude
                 with self.running_lock:
                     self.running.discard(task["id"])
 
@@ -412,7 +425,26 @@ class App:
         if message.get("text"):
             self.handle_text(message["text"], "telegram")
         else:
-            self.reply("telegram", "Hiện Aura chỉ đọc được tin nhắn chữ.")
+            self.handle_photos([message, *(u["message"] for u in update.get("album", []))])
+
+    def handle_photos(self, messages):
+        found, text = [], "\n".join(m["caption"] for m in messages if m.get("caption"))
+        try:
+            for message in messages:
+                document = message.get("document") or {}
+                if message.get("photo"):  # nhiều cỡ của cùng một ảnh, lớn nhất ở cuối
+                    found.append(self.telegram.download(message["photo"][-1]["file_id"], image_files.MAX_BYTES))
+                elif str(document.get("mime_type")).startswith("image/"):
+                    found.append(image_files.shrink(self.telegram.download(document["file_id"], 20_000_000)))
+            if not found:
+                return self.reply("telegram", "Hiện Aura chỉ đọc được tin nhắn chữ và ảnh.")
+            names = image_files.save(found)
+        except image_files.ImageError as e:
+            return self.reply("telegram", str(e))
+        except TelegramError as e:
+            log.warning("%s", e)
+            return self.reply("telegram", "Aura chưa tải được ảnh này, bạn gửi lại giúp mình.")
+        self.handle_text(text, "telegram", images=names)
 
     def telegram_loop(self):
         while not self.stop.is_set():
@@ -420,8 +452,9 @@ class App:
                 offset = int(self.store.get("telegram_offset", 0))
                 updates = self.telegram.call("getUpdates", http_timeout=65, timeout=50, offset=offset,
                                              allowed_updates=["message"])
-                for update in updates:
-                    self.store.set("telegram_offset", update["update_id"] + 1)
+                for update in join_albums(updates):
+                    offset = max([offset] + [u["update_id"] + 1 for u in [update, *update.get("album", [])]])
+                    self.store.set("telegram_offset", offset)
                     self.handle_update(update)
             except TelegramError as e:
                 log.warning("%s", e)
@@ -429,6 +462,21 @@ class App:
             except Exception:
                 log.exception("Lỗi vòng lặp Telegram")
                 self.stop.wait(15)
+
+
+def join_albums(updates):
+    """Telegram gửi mỗi ảnh của một album thành một tin riêng: gom lại để chỉ tốn một lượt Claude."""
+    joined, albums = [], {}
+    for update in updates:
+        message = update.get("message") or {}
+        key = ((message.get("chat") or {}).get("id"), message.get("media_group_id"))
+        if key[1] and key in albums:
+            albums[key].append(update)
+            continue
+        if key[1]:
+            update = {**update, "album": albums.setdefault(key, [])}
+        joined.append(update)
+    return joined
 
 
 def run_local_command(task):

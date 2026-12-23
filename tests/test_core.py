@@ -1,4 +1,5 @@
 """Chạy: python3 -m unittest discover -s tests"""
+import base64
 import http.client
 import json
 import os
@@ -22,7 +23,7 @@ os.environ["AURA_SECRETS"] = str(TMP / "cfg" / "secrets.json")
 os.environ["HOME"] = str(TMP)
 os.environ["AURA_CLAUDE_BIN"] = str(Path(__file__).with_name("fake_claude.py"))
 
-from aura_core import __main__ as cli, app as app_module, claude, finds, paths, tasks  # noqa: E402
+from aura_core import __main__ as cli, app as app_module, claude, finds, images, paths, tasks  # noqa: E402
 from aura_core.notify import Telegram, TelegramError, plain, split_text  # noqa: E402
 from aura_core.store import Store  # noqa: E402
 from aura_core.web import make_server  # noqa: E402
@@ -43,9 +44,15 @@ def state_live(request, conversation):
     return json.loads(request("GET", f"/api/state?conversation={conversation}")[1])["live"]
 
 
+JPG, PNG = b"\xff\xd8\xff" + b"a" * 50, b"\x89PNG\r\n\x1a\n" + b"b" * 50
+
+
 class FakeTelegram(Telegram):
     def __init__(self):
-        self.chat_id, self.sent = 42, []
+        self.chat_id, self.sent, self.files = 42, [], {}
+
+    def download(self, file_id, limit):
+        return self.files[file_id]
 
     def call(self, method, http_timeout=30, **params):
         if method == "sendMessage":
@@ -334,6 +341,7 @@ class AppTests(Base):
             self.assertEqual([m["text"] for m in store.messages_after(0, only["id"])], ["chào", "ừ"])
             self.assertEqual([m["text"] for m in store.messages_after(0)], ["tin"])
             self.assertEqual(store.get("telegram_offset"), "9")
+            self.assertEqual(store.messages_after(0)[0]["images"], [])
 
     def test_failed_upgrade_keeps_data(self):
         path = Path(tempfile.mkdtemp(dir=TMP)) / "old.db"
@@ -379,6 +387,44 @@ class AppTests(Base):
         self.app.run_task({**base, "command": ["{python}", "-c", "raise SystemExit('hỏng')"]})
         self.assertIn("hỏng", self.telegram.sent[0])
 
+    def test_images_in_chat(self):
+        names = images.save([JPG, PNG])
+        self.assertEqual({(images.path(n).stat().st_mode & 0o777) for n in names}, {0o600})
+        before = len(list(images.FOLDER.iterdir())) - len(names)
+        conversation = self.app.handle_text("", "mac", None, names)
+        self.drain()
+        messages = self.store.messages_after(0, conversation)
+        self.assertEqual((messages[0]["images"], messages[1]["images"]), (names, []))
+        self.assertEqual(messages[1]["text"], "trả lời: Xem ảnh này giúp mình. [2 ảnh]")
+        self.assertIn("--input-format", calls()[-1]["argv"])
+        self.app.handle_text("sao?", "mac", conversation)
+        self.assertIn("[kèm 2 ảnh]", self.app.with_history("sao?", conversation))
+        self.drain()
+        self.assertNotIn("--input-format", calls()[-1]["argv"])
+        self.app.delete_conversation(conversation)
+        self.assertFalse(any(images.path(n).exists() for n in names))
+        for bad in ([b"<svg>"], [JPG, b"%PDF"], [JPG] * 6, [JPG + b"a" * images.MAX_BYTES]):
+            with self.assertRaises(images.ImageError):
+                images.save(bad)
+        self.assertEqual(len(list(images.FOLDER.iterdir())), before)
+
+    def test_images_from_telegram(self):
+        self.telegram.files = {"to": JPG, "hai": PNG, "tep": b"%PDF"}
+        me = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}}
+        updates = [
+            {"update_id": 1, "message": {**me, "media_group_id": "g", "caption": "/so sánh", "photo": [{"file_id": "nho"}, {"file_id": "to"}]}},
+            {"update_id": 2, "message": {**me, "media_group_id": "g", "document": {"file_id": "hai", "mime_type": "image/png"}}},
+            {"update_id": 3, "message": {**me, "sticker": {}}},
+            {"update_id": 4, "message": {**me, "document": {"file_id": "tep", "mime_type": "image/heic"}}},
+            {"update_id": 5, "message": {**me, "from": {"id": 7}, "photo": [{"file_id": "to"}]}}]
+        with mock.patch("shutil.which", return_value=None):
+            for update in app_module.join_albums(updates):
+                self.app.handle_update(update)
+        self.assertEqual([t.split()[0] for t in self.telegram.sent], ["Hiện", "Aura"])
+        self.drain()
+        self.assertEqual(self.telegram.sent[-1], "trả lời: /so sánh [2 ảnh]")
+        self.assertEqual(self.store.runs_today(), 1)
+
     def test_web(self):
         server = make_server(self.app, 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -409,6 +455,15 @@ class AppTests(Base):
         state = json.loads(request("GET", f"/api/state?after=0&conversation={conversation}")[1])
         self.assertEqual([m["text"] for m in state["messages"]], ["chào", "trả lời: chào"])
         self.assertFalse(state["busy"])
+        photo = {"conversation": conversation, "text": "xem", "images": [base64.b64encode(JPG).decode()]}
+        self.assertEqual(request("POST", "/api/send", json.dumps(photo), **{"X-Aura": "1"})[0], 200)
+        self.drain()
+        name = json.loads(request("GET", f"/api/state?conversation={conversation}")[1])["messages"][2]["images"][0]
+        self.assertEqual(request("GET", f"/api/image/{name}"), (200, JPG))
+        self.assertEqual(request("GET", f"/api/image/{name}", Host="evil.com")[0], 403)
+        self.assertEqual(request("GET", "/api/image/..%2Faura.db")[0], 404)
+        for bad in (["***"], "x", [base64.b64encode(b"<html>").decode()]):
+            self.assertEqual(request("POST", "/api/send", json.dumps({**photo, "images": bad}), **{"X-Aura": "1"})[0], 422)
         self.assertEqual(request("POST", "/api/rename", about, **{"X-Aura": "1"})[0], 200)
         self.assertEqual(json.loads(request("GET", "/api/conversations?q=ten")[1])["conversations"][0]["title"], "Tên mới")
         for name, code in (("opus", 200), ("fable", 400)):

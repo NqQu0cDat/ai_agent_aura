@@ -5,12 +5,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import finds
+from . import finds, images
 from . import tasks as task_module
 from .app import MAX_TEXT, TOO_LONG
 
 PAGE = Path(__file__).with_name("app.html")
-CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"
+CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; "
+       "img-src 'self' data: blob:; frame-ancestors 'none'")
 
 
 def make_server(app, port):
@@ -28,6 +29,7 @@ def make_server(app, port):
             self.send_response(code)
             for name, value in (("Content-Type", content_type), ("Content-Length", str(len(data))),
                                 ("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff"),
+                                ("Cross-Origin-Resource-Policy", "same-origin"),
                                 ("Cache-Control", "no-store")):
                 self.send_header(name, value)
             self.end_headers()
@@ -43,6 +45,11 @@ def make_server(app, port):
             if url.path == "/api/conversations":
                 return self._send(200, {"conversations": app.store.conversations(query.get("q", "")[:200]),
                                         "current": app.current_conversation()})
+            if url.path.startswith("/api/image/"):
+                file = images.path(url.path.rsplit("/", 1)[1])
+                if not file or not file.exists():
+                    return self._send(404, {"error": "image"})
+                return self._send(200, file.read_bytes(), images.TYPES[file.suffix[1:]])
             if url.path == "/api/finds":
                 return self._send(200, {"jobs": finds.jobs(app.store), "deals": finds.deals()})
             if url.path == "/api/state":
@@ -72,7 +79,7 @@ def make_server(app, port):
                 return self._send(403, {"error": "forbidden"})
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                if not 0 < length <= 1_000_000:
+                if not 0 < length <= (50_000_000 if self.path == "/api/send" else 1_000_000):
                     raise ValueError
                 body = json.loads(self.rfile.read(length))
                 conversation, text = body.get("conversation"), body.get("text", "")
@@ -95,8 +102,12 @@ def make_server(app, port):
                 return self._send(200, {"stopped": app.cancel(lambda turn: turn.conversation == conversation)})
             if self.path == "/api/send" and len(text.strip()) > MAX_TEXT:
                 return self._send(413, {"error": TOO_LONG})
-            if self.path == "/api/send" and text.strip():
-                return self._send(200, {"conversation": app.handle_text(text, "mac", conversation)})
+            if self.path == "/api/send" and (text.strip() or body.get("images")):
+                try:
+                    names = images.save(images.decode(body.get("images") or []))
+                except images.ImageError as e:
+                    return self._send(422, {"error": str(e)})
+                return self._send(200, {"conversation": app.handle_text(text, "mac", conversation, names)})
             if self.path == "/api/model" and app.set_model(text):
                 return self._send(200, {"ok": True})
             if self.path == "/api/rename" and conversation and text.strip():
@@ -105,7 +116,7 @@ def make_server(app, port):
             if self.path == "/api/delete" and conversation:
                 if app.pending[conversation] > 0:
                     return self._send(409, {"error": "busy"})
-                app.store.delete_conversation(conversation)
+                app.delete_conversation(conversation)
                 return self._send(200, {"ok": True})
             self._send(400, {"error": "request"})
 

@@ -91,11 +91,17 @@ Nút nhỏ bên trái ô nhập cho biết hạn mức gần cạn nhất của 
 
 Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
 
+## Gửi ảnh
+
+Trong app, bấm nút ảnh ở ô nhập, dán bằng Cmd+V hoặc kéo thả vào cửa sổ, tối đa 5 ảnh mỗi tin. Trên Telegram, gửi ảnh kèm chú thích; một album chỉ tính một lượt.
+
+Ảnh được gửi tới Anthropic để Claude đọc và **tốn hạn mức hơn chữ**, nên app thu ảnh về tối đa 2000 điểm ảnh trước khi gửi. Bản lưu nằm ở `data/anh/` trên máy bạn và bị xóa khi bạn xóa hội thoại; bản ghi của Claude Code ở `~/.claude/projects` và tin trong Telegram thì không. Đừng gửi ảnh có mật khẩu, thẻ hay giấy tờ.
+
 ## Việc làm và Săn sale
 
 Hai mục này mở thành cửa sổ nổi trong app; bấm Esc hoặc bấm ra ngoài để đóng. Mở xem và lọc không tốn hạn mức.
 
-- **Việc làm**: các tin của lần tìm gần nhất, cộng những tin bạn đã lưu hay đánh dấu đã nộp. "Tìm việc mới" (hay `/chay tim-viec`) **tốn hạn mức gói Pro** và có thể mất tới 25 phút. Tiêu chí nằm ở `.claude/skills/tim-viec/ho-so.json`. Aura không nộp đơn thay bạn; "Đã nộp" chỉ là dấu để bạn nhớ.
+- **Việc làm**: các tin của lần tìm gần nhất, cộng những tin bạn đã lưu hay đánh dấu đã nộp. "Tìm việc mới" (hay `/chay tim-viec`) **tốn hạn mức gói Pro** và có thể mất tới 25 phút. Tiêu chí nằm ở `.claude/skills/tim-viec/ho-so.json`. TopCV và ITviec chặn công cụ tự động, nên tin ở đó lấy từ kết quả tìm kiếm và ghi "Chưa xác minh còn tuyển"; bạn mở tin gốc để kiểm tra. Tin của các lần tìm trước được giữ hai tuần. Aura không nộp đơn thay bạn; "Đã nộp" chỉ là dấu để bạn nhớ.
 - **Săn sale**: giá hiện tại, giá mong muốn và lịch sử giá. "Kiểm tra giá" (hay `/chay san-sale`) không tốn hạn mức. Vé xe Vexere tự xem được giá; Shopee thì bạn tự ghi giá; máy bay cần khóa Travelpayouts. Ba mục có sẵn là mẫu.
 
 Kết quả và danh sách theo dõi chỉ lưu trên máy bạn, không vào git. Muốn chạy theo lịch thì đổi `enabled` của `tim-viec` hay `san-sale` thành `true` trong `config/tasks.json`.

@@ -1,4 +1,5 @@
 """Lưu hội thoại, nhật ký chạy và trạng thái bằng SQLite."""
+import json
 import os
 import sqlite3
 import threading
@@ -8,7 +9,7 @@ from datetime import datetime
 
 from .paths import DATA
 
-VERSION = 1  # tăng lên mỗi khi đổi cấu trúc bảng; Aura sao lưu trước khi nâng cấp
+VERSION = 2  # tăng lên mỗi khi đổi cấu trúc bảng; Aura sao lưu trước khi nâng cấp
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, role TEXT, source TEXT, text TEXT);
@@ -70,8 +71,10 @@ class Store:
                     for statement in filter(str.strip, SCHEMA.split(";")):
                         self.db.execute(statement)
                     self._split_conversations()
-                    if "model" not in {r["name"] for r in self._run("PRAGMA table_info(messages)")}:
-                        self._run("ALTER TABLE messages ADD COLUMN model TEXT")
+                    columns = {r["name"] for r in self._run("PRAGMA table_info(messages)")}
+                    for column in ("model", "images"):  # images: danh sách tên tệp trong data/anh, dạng JSON
+                        if column not in columns:
+                            self._run(f"ALTER TABLE messages ADD COLUMN {column} TEXT")
                     self._run("CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id)")
                     self._run(f"PRAGMA user_version={VERSION}")
                 self.db.execute("COMMIT")
@@ -127,19 +130,19 @@ class Store:
             if self.get("conversation_id") == str(conversation):
                 self.set("conversation_id", None)
 
-    def add_message(self, role, source, text, conversation=None, model=None):
+    def add_message(self, role, source, text, conversation=None, model=None, images=()):
         now = time.time()
         with self.lock:
             if conversation:
                 self._run("UPDATE conversations SET updated=? WHERE id=?", (now, conversation))
             return self.db.execute(
-                "INSERT INTO messages(ts, role, source, text, conversation_id, model) VALUES(?,?,?,?,?,?)",
-                (now, role, source, text, conversation, model)).lastrowid
+                "INSERT INTO messages(ts, role, source, text, conversation_id, model, images) VALUES(?,?,?,?,?,?,?)",
+                (now, role, source, text, conversation, model, json.dumps(images) if images else None)).lastrowid
 
     def messages_after(self, last_id, conversation=None, limit=2000):
-        rows = self._run("SELECT id, ts, role, source, text, model FROM messages WHERE id > ? AND conversation_id IS ? "
+        rows = self._run("SELECT id, ts, role, source, text, model, images FROM messages WHERE id > ? AND conversation_id IS ? "
                          "ORDER BY id DESC LIMIT ?", (last_id, conversation, limit))
-        return [dict(r) for r in reversed(rows)]
+        return [{**dict(r), "images": json.loads(r["images"] or "[]")} for r in reversed(rows)]
 
     def get(self, key, default=None):
         rows = self._run("SELECT value FROM state WHERE key=?", (key,))
