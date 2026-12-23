@@ -1,0 +1,20 @@
+{
+  "disableAllHooks": true,
+  "forceLoginMethod": "claudeai",
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "deny": [
+      "Read(./data/**)",
+      "Read(~/.config/aura/**)",
+      "Read(~/.claude/**)",
+      "Read(~/.ssh/**)",
+      "Edit(./data/**)",
+      "Edit(./config/**)",
+      "Edit(./prompts/**)",
+      "Edit(./aura_core/**)",
+      "Edit(./.claude/**)",
+      "Edit(./CLAUDE.md)"
+    ]
+  }
+}

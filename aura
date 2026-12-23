@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lệnh chính của Aura. Ví dụ: ./aura doctor
+cd "$(dirname "$0")" || exit 1
+exec "${AURA_PYTHON:-python3}" -m aura_core "$@"

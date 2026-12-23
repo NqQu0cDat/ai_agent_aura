@@ -1,0 +1,10 @@
+{
+  "model": "sonnet",
+  "chat_tools": ["Read", "Glob", "Grep", "WebSearch", "WebFetch", "Edit(./notes/**)", "Write(./notes/**)"],
+  "max_turns": 20,
+  "timeout_seconds": 600,
+  "max_claude_runs_per_day": 40,
+  "max_scheduled_claude_runs_per_day": 8,
+  "session_idle_hours": 6,
+  "web_port": 8765
+}

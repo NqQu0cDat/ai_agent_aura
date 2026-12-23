@@ -1,0 +1,248 @@
+"""Gọi Claude Code bằng đăng nhập gói Pro và chặn mọi đường dẫn tới tính phí API.
+
+Các lớp chặn:
+1. Tiến trình con chỉ nhận một danh sách biến môi trường cho phép, nên ANTHROPIC_API_KEY,
+   ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_USE_BEDROCK... không bao giờ tới được Claude Code.
+2. Trước khi chạy, `claude auth status` phải báo authMethod là "claude.ai".
+3. Khi chạy, sự kiện init phải báo apiKeySource là "none", nếu không thì dừng ngay.
+4. Khi hết hạn mức gói, dừng và nghỉ tới giờ đặt lại, không chuyển sang usage credits.
+Không bao giờ dùng --bare: chế độ đó bỏ qua đăng nhập gói Pro và đòi API key.
+"""
+import fcntl
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+from datetime import datetime
+
+from .paths import CLAUDE_SETTINGS, DATA, ROOT
+
+ALLOWED_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
+               "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+               "__CF_USER_TEXT_ENCODING")
+AUTH_CACHE_SECONDS = 600
+
+
+class ClaudeError(Exception):
+    """Lỗi có thông điệp hiển thị được cho người dùng."""
+
+
+class BillingGuardError(ClaudeError):
+    """Claude Code không dùng đăng nhập gói thuê bao."""
+
+
+class LimitError(ClaudeError):
+    """Hết hạn mức của gói hoặc giới hạn riêng của Aura."""
+
+
+class SessionMissing(ClaudeError):
+    pass
+
+
+def find_claude():
+    path = os.environ.get("AURA_CLAUDE_BIN") or shutil.which("claude")
+    if not path:
+        for candidate in ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"):
+            candidate = os.path.expanduser(candidate)
+            if os.access(candidate, os.X_OK):
+                return candidate
+    if not path:
+        raise ClaudeError("Không tìm thấy lệnh `claude`. Hãy cài Claude Code rồi chạy lại ./aura doctor.")
+    return path
+
+
+def clean_env(claude_bin):
+    env = {k: os.environ[k] for k in ALLOWED_ENV if k in os.environ}
+    # Thư mục chứa `claude` đứng đầu: bản cài qua nvm cần `node` nằm cạnh nó.
+    env["PATH"] = os.pathsep.join([os.path.dirname(claude_bin), os.path.expanduser("~/.local/bin"),
+                                   "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin",
+                                   "/usr/sbin", "/sbin"])
+    env.setdefault("LANG", "en_US.UTF-8")
+    return env
+
+
+def auth_status(claude_bin=None):
+    claude_bin = claude_bin or find_claude()
+    try:
+        done = subprocess.run([claude_bin, "auth", "status"], env=clean_env(claude_bin), cwd=str(ROOT),
+                              capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return json.loads(done.stdout)
+    except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+        raise ClaudeError(f"Không đọc được trạng thái đăng nhập của Claude Code ({type(e).__name__}).")
+
+
+def check_subscription(status):
+    if not status.get("loggedIn"):
+        raise BillingGuardError("Claude Code chưa đăng nhập. Mở Terminal, chạy `claude auth login` "
+                                "và chọn tài khoản có gói Pro.")
+    if status.get("authMethod") != "claude.ai" or status.get("apiProvider") != "firstParty":
+        raise BillingGuardError(
+            f"Đã dừng để tránh tính phí API: Claude Code đang dùng `{status.get('authMethod')}` "
+            f"({status.get('apiProvider')}), không phải đăng nhập gói Pro. Chạy `claude auth logout` "
+            "rồi `claude auth login`, và xem phần Xử lý lỗi trong HUONG-DAN.md.")
+
+
+def build_command(claude_bin, config, tools, resume=None, model=None, max_turns=None,
+                  json_schema=None):
+    # Tên công cụ không kèm phạm vi, ví dụ "Edit(./notes/**)" thành "Edit".
+    names = list(dict.fromkeys([re.sub(r"\(.*", "", t) for t in tools] + ["Skill"]))
+    command = [claude_bin, "-p", "--output-format", "stream-json", "--verbose",
+               "--setting-sources", "project", "--settings", str(CLAUDE_SETTINGS),
+               "--strict-mcp-config", "--no-chrome", "--permission-mode", "dontAsk",
+               "--model", model or config["model"],
+               "--max-turns", str(max_turns or config["max_turns"]),
+               "--tools", ",".join(names),
+               "--allowedTools", ",".join(list(tools) + ["Skill"])]
+    if resume:
+        command += ["--resume", resume]
+    if json_schema:
+        command += ["--json-schema", json_schema]
+    return command
+
+
+def _kill(process, sig=signal.SIGTERM):
+    try:
+        os.killpg(process.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _reset_text(epoch):
+    return datetime.fromtimestamp(float(epoch)).strftime("%H:%M ngày %d/%m") if epoch else None
+
+
+class ClaudeRunner:
+    def __init__(self, store, config):
+        self.store = store
+        self.config = config
+        self.auth_checked = 0.0
+
+    def _check_limits(self, kind):
+        paused = float(self.store.get("claude_paused_until", 0))
+        if paused > time.time():
+            raise LimitError(f"Gói Pro đã hết hạn mức. Aura nghỉ gọi Claude tới {_reset_text(paused)}.")
+        if self.store.runs_today() >= self.config["max_claude_runs_per_day"]:
+            raise LimitError("Đã đạt giới hạn số lượt gọi Claude mỗi ngày mà bạn đặt trong config/aura.json.")
+        if kind == "scheduled" and \
+                self.store.runs_today("scheduled") >= self.config["max_scheduled_claude_runs_per_day"]:
+            raise LimitError("Đã đạt giới hạn số lượt Claude chạy theo lịch mỗi ngày trong config/aura.json.")
+
+    def run(self, prompt, kind="chat", tools=None, resume=None, model=None, max_turns=None, timeout=None,
+            json_schema=None):
+        """Trả về (câu trả lời, mã phiên). Mỗi lúc chỉ có một lượt gọi, kể cả giữa nhiều tiến trình."""
+        DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(DATA / "claude.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self._check_limits(kind)
+            claude_bin = find_claude()
+            if time.time() - self.auth_checked > AUTH_CACHE_SECONDS:
+                check_subscription(auth_status(claude_bin))
+                self.auth_checked = time.time()
+            command = build_command(claude_bin, self.config,
+                                    self.config["chat_tools"] if tools is None else tools,
+                                    resume, model, max_turns, json_schema)
+            started, status = time.time(), "error"
+            try:
+                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"])
+                status = "ok"
+                return result
+            except LimitError:
+                status = "limit"
+                raise
+            except BillingGuardError:
+                status = "blocked"
+                self.auth_checked = 0.0
+                raise
+            finally:
+                self.store.log_run(kind, status, time.time() - started)
+
+    def _execute(self, command, claude_bin, prompt, timeout):
+        process = subprocess.Popen(command, env=clean_env(claude_bin), cwd=str(ROOT), text=True,
+                                   encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        timed_out = threading.Event()
+
+        def expire():
+            timed_out.set()
+            _kill(process)
+            time.sleep(5)
+            if process.poll() is None:
+                _kill(process, signal.SIGKILL)
+
+        timer = threading.Timer(timeout, expire)
+        timer.daemon = True
+        timer.start()
+        stderr = []
+        reader = threading.Thread(target=lambda: stderr.extend(process.stderr), daemon=True)
+        reader.start()
+        result, session, reset_at, limited, init_seen = None, None, None, False, False
+        try:
+            try:
+                process.stdin.write(prompt)
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+            for line in process.stdout:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                kind = event.get("type")
+                if kind == "system" and event.get("subtype") == "init":
+                    init_seen = True
+                    session = event.get("session_id")
+                    if event.get("apiKeySource") != "none":
+                        raise BillingGuardError("Đã dừng để tránh tính phí API: Claude Code báo đang dùng API key "
+                                                f"({event.get('apiKeySource')}).")
+                elif kind == "rate_limit_event":
+                    info = event.get("rate_limit_info") or {}
+                    reset_at = info.get("resetsAt") or reset_at
+                    if info.get("overageEnabled"):
+                        self.store.set("usage_credits_warning", "1")
+                    # isUsingOverage không có trong tài liệu; dùng thêm nếu phiên bản này có gửi.
+                    if info.get("status") == "rejected" or info.get("isUsingOverage"):
+                        limited = True
+                        break
+                elif kind == "result":
+                    result = event
+        finally:
+            if result is None:
+                _kill(process)
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                _kill(process, signal.SIGKILL)
+                process.wait()
+            timer.cancel()
+            reader.join(timeout=2)
+            process.stdout.close()
+            if not reader.is_alive():
+                process.stderr.close()
+
+        if timed_out.is_set():
+            raise ClaudeError(f"Claude chạy quá {timeout} giây nên đã bị dừng.")
+        text = str((result or {}).get("result") or "").strip()
+        detail = (text or "".join(stderr)).strip()
+        failed = result is None or result.get("is_error") or process.returncode != 0
+        if limited or (failed and re.search(r"hit your .{0,30}limit|usage limit reached", detail, re.I)):
+            until = float(reset_at) if reset_at else time.time() + 3600
+            self.store.set("claude_paused_until", until)
+            raise LimitError(f"Gói Pro đã hết hạn mức. Aura nghỉ gọi Claude tới {_reset_text(until)}.")
+        errors = " ".join(str(e) for e in (result or {}).get("errors") or [])
+        if failed and "No conversation found" in detail + errors:
+            raise SessionMissing("Không còn phiên hội thoại cũ.")
+        if (result or {}).get("subtype") == "error_max_turns":
+            raise ClaudeError("Claude cần nhiều bước hơn giới hạn max_turns. Hãy chia nhỏ yêu cầu.")
+        if failed:
+            raise ClaudeError(f"Claude Code báo lỗi: {(detail or errors)[:400] or 'không rõ nguyên nhân'}")
+        if not init_seen:
+            raise BillingGuardError("Không xác nhận được cách đăng nhập của lượt chạy này. Hãy chạy ./aura doctor.")
+        if isinstance(result.get("structured_output"), (dict, list)):
+            text = json.dumps(result["structured_output"], ensure_ascii=False)
+        return text or "(Claude không trả về nội dung.)", result.get("session_id") or session

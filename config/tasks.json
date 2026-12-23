@@ -1,0 +1,25 @@
+{
+  "tasks": [
+    {
+      "id": "ban-tin-sang",
+      "name": "Bản tin sáng",
+      "enabled": false,
+      "type": "claude",
+      "prompt_file": "prompts/ban-tin-sang.md",
+      "tools": ["Read", "Glob", "Grep", "WebSearch"],
+      "schedule": {"times": ["07:30"], "days": ["mon", "tue", "wed", "thu", "fri"]},
+      "catch_up_hours": 3,
+      "notify": ["mac", "telegram"]
+    },
+    {
+      "id": "kiem-tra-dung-luong",
+      "name": "Kiểm tra dung lượng ổ đĩa",
+      "enabled": true,
+      "type": "command",
+      "command": ["{python}", "examples/kiem_tra_o_dia.py", "--canh-bao-duoi-gb", "15"],
+      "schedule": {"every_minutes": 360, "between": ["08:00", "22:00"]},
+      "catch_up_hours": 6,
+      "notify": ["mac", "telegram"]
+    }
+  ]
+}

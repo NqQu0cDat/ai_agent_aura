@@ -1,0 +1,306 @@
+"""Tiến trình nền: hàng đợi gọi Claude, lịch chạy, bot Telegram và app web cục bộ."""
+import fcntl
+import logging
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+
+from . import tasks as task_module
+from .claude import ClaudeError, ClaudeRunner, SessionMissing, clean_env, find_claude
+from .notify import Telegram, TelegramError, notify_mac
+from .paths import DATA, ROOT, load_config, load_secrets
+from .store import Store
+
+log = logging.getLogger("aura")
+NOTHING_NEW = "KHONG_CO_GI_MOI"
+HELP = """Cứ nhắn bình thường để trò chuyện. Các lệnh:
+/moi  bắt đầu hội thoại mới (đỡ tốn hạn mức)
+/viec  xem các tác vụ theo lịch
+/chay <id>  chạy ngay một tác vụ
+/dung  tạm dừng mọi tác vụ theo lịch
+/tieptuc  chạy lại lịch
+/trangthai  xem tình trạng"""
+
+
+class App:
+    def __init__(self, store=None, config=None, telegram=None, runner=None):
+        self.store = store or Store()
+        self.config = config or load_config()
+        self.runner = runner or ClaudeRunner(self.store, self.config)
+        if telegram is None:
+            secrets = load_secrets()
+            if secrets.get("telegram_token") and secrets.get("telegram_chat_id"):
+                telegram = Telegram(secrets["telegram_token"], secrets["telegram_chat_id"])
+        self.telegram = telegram
+        self.jobs = queue.Queue()
+        self.running = set()
+        self.running_lock = threading.Lock()
+        self.busy = False
+        self.stop = threading.Event()
+        self.config_error = None
+
+    # Gửi tin
+    def send_telegram(self, text):
+        if not self.telegram:
+            return
+        for attempt in range(3):
+            try:
+                return self.telegram.send(text)
+            except TelegramError as e:
+                log.warning("%s", e)
+                if e.code and e.code != 429 and e.code < 500:
+                    return
+                self.stop.wait(min(e.retry_after or 5 * (attempt + 1), 60))
+
+    def announce(self, title, text, channels):
+        self.store.add_message("notice", "task", f"{title}\n{text}")
+        if "mac" in channels:
+            notify_mac(title, text)
+        if "telegram" in channels:
+            self.send_telegram(f"{title}\n{text}")
+
+    def reply(self, source, text):
+        self.store.add_message("assistant", source, text)
+        if source == "telegram":
+            self.send_telegram(text)
+
+    # Nhận tin
+    def handle_text(self, text, source):
+        text = text.strip()[:8000]
+        if not text:
+            return
+        self.store.add_message("user", source, text)
+        if text.startswith("/"):
+            self.reply(source, self.run_command(text))
+        else:
+            self.jobs.put(lambda: self.chat(text, source))
+
+    def run_command(self, text):
+        name, _, argument = text.partition(" ")
+        name = name.split("@")[0].lower()
+        if name == "/moi":
+            self.store.set("session_id", None)
+            return "Đã bắt đầu hội thoại mới."
+        if name == "/dung":
+            self.store.set("schedule_paused", "1")
+            return "Đã tạm dừng các tác vụ theo lịch. Gõ /tieptuc để chạy lại."
+        if name == "/tieptuc":
+            self.store.set("schedule_paused", None)
+            return "Lịch đã chạy lại."
+        if name == "/trangthai":
+            return self.status_text()
+        if name in ("/viec", "/chay"):
+            try:
+                tasks = task_module.load_tasks()
+            except task_module.TaskConfigError as e:
+                return str(e)
+            if name == "/viec":
+                return "\n".join(f"{t['id']}: {t.get('name', t['id'])} ({'bật' if t.get('enabled') else 'tắt'})"
+                                 for t in tasks) or "Chưa có tác vụ nào."
+            for task in tasks:
+                if task["id"] == argument.strip():
+                    if self.start_task(task, manual=True):
+                        return f"Đang chạy: {task.get('name', task['id'])}"
+                    return "Tác vụ này đang chạy rồi."
+            return "Không có tác vụ này. Gõ /viec để xem danh sách."
+        return HELP
+
+    def status_text(self):
+        paused = float(self.store.get("claude_paused_until", 0))
+        lines = [f"Claude hôm nay: {self.store.runs_today()}/{self.config['max_claude_runs_per_day']} lượt",
+                 f"Lịch: {'đang tạm dừng' if self.store.get('schedule_paused') else 'đang chạy'}",
+                 f"Telegram: {'đã nối' if self.telegram else 'chưa cài'}"]
+        if paused > time.time():
+            lines.append(f"Hết hạn mức gói Pro, nghỉ tới {datetime.fromtimestamp(paused):%H:%M %d/%m}")
+        if self.store.get("usage_credits_warning"):
+            lines.append("Cảnh báo: tài khoản đang bật usage credits, có thể phát sinh tiền khi hết hạn mức. "
+                         "Tắt tại https://claude.ai/settings/usage")
+        if self.config_error:
+            lines.append(self.config_error)
+        return "\n".join(lines)
+
+    # Claude
+    def chat(self, text, source):
+        session = self.store.get("session_id")
+        last = float(self.store.get("session_ts", 0))
+        if time.time() - last > self.config["session_idle_hours"] * 3600:
+            session = None
+        if source == "telegram" and self.telegram:
+            try:
+                self.telegram.call("sendChatAction", chat_id=self.telegram.chat_id, action="typing")
+            except TelegramError:
+                pass
+        try:
+            try:
+                answer, session = self.runner.run(text, resume=session)
+            except SessionMissing:
+                answer, session = self.runner.run(text)
+            self.store.set("session_id", session)
+            self.store.set("session_ts", time.time())
+        except ClaudeError as e:
+            answer = str(e)
+        self.reply(source, answer)
+
+    def worker(self):
+        while not self.stop.is_set():
+            try:
+                job = self.jobs.get(timeout=1)
+            except queue.Empty:
+                continue
+            self.busy = True
+            try:
+                job()
+            except Exception:
+                log.exception("Lỗi khi xử lý một lượt gọi Claude")
+            finally:
+                self.busy = False
+
+    # Tác vụ
+    def start_task(self, task, manual=False):
+        with self.running_lock:
+            if task["id"] in self.running:
+                return False
+            self.running.add(task["id"])
+
+        def job():
+            try:
+                self.run_task(task, manual)
+            except Exception:
+                log.exception("Tác vụ %s lỗi", task["id"])
+            finally:
+                with self.running_lock:
+                    self.running.discard(task["id"])
+
+        if task["type"] == "claude":
+            self.jobs.put(job)
+        else:
+            threading.Thread(target=job, daemon=True).start()
+        return True
+
+    def run_task(self, task, manual=False):
+        title, channels = task.get("name", task["id"]), task.get("notify", ["mac"])
+        try:
+            if task["type"] == "claude":
+                text, _ = self.runner.run((ROOT / task["prompt_file"]).read_text("utf-8"),
+                                          kind="manual" if manual else "scheduled",
+                                          tools=task.get("tools", ["Read"]), model=task.get("model"),
+                                          max_turns=task.get("max_turns"), timeout=task.get("timeout_seconds"))
+                if text.strip() == NOTHING_NEW:
+                    text = ""
+            else:
+                text = run_local_command(task)
+        except ClaudeError as e:
+            log.warning("Tác vụ %s: %s", task["id"], e)
+            title, text = f"{title} (lỗi)", str(e)
+        if text:
+            self.announce(title, text, channels)
+        elif manual:
+            self.store.add_message("notice", "task", f"{title}\nĐã chạy xong, không có gì mới.")
+
+    def tick(self, now=None):
+        now = now or datetime.now()
+        try:
+            tasks = task_module.load_tasks()
+            self.config_error = None
+        except task_module.TaskConfigError as e:
+            if str(e) != self.config_error:
+                self.config_error = str(e)
+                self.announce("Aura: lỗi cấu hình", str(e), ["mac", "telegram"])
+            return
+        for task in tasks:
+            if not task.get("enabled") or self.store.get("schedule_paused"):
+                # Xóa mốc để khi bật lại không chạy bù những lần đã bỏ qua.
+                self.store.set(f"slot:{task['id']}", None)
+                continue
+            key = f"slot:{task['id']}"
+            seen = self.store.get(key)
+            if seen is None:
+                self.store.set(key, now.isoformat())
+                continue
+            slot = task_module.is_due(task, datetime.fromisoformat(seen), now)
+            if slot and self.start_task(task):
+                self.store.set(key, slot.isoformat())
+
+    def scheduler(self):
+        while not self.stop.is_set():
+            try:
+                self.tick()
+            except Exception:
+                log.exception("Lỗi bộ lịch")
+            self.stop.wait(20)
+
+    # Telegram
+    def handle_update(self, update):
+        message = update.get("message") or {}
+        chat, sender = message.get("chat") or {}, message.get("from") or {}
+        # Chỉ nhận tin riêng từ đúng chủ nhân; mọi người khác bị bỏ qua trong im lặng.
+        if chat.get("type") != "private" or chat.get("id") != self.telegram.chat_id \
+                or sender.get("id") != self.telegram.chat_id:
+            return
+        if message.get("text"):
+            self.handle_text(message["text"], "telegram")
+        else:
+            self.reply("telegram", "Hiện Aura chỉ đọc được tin nhắn chữ.")
+
+    def telegram_loop(self):
+        while not self.stop.is_set():
+            try:
+                offset = int(self.store.get("telegram_offset", 0))
+                updates = self.telegram.call("getUpdates", http_timeout=65, timeout=50, offset=offset,
+                                             allowed_updates=["message"])
+                for update in updates:
+                    self.store.set("telegram_offset", update["update_id"] + 1)
+                    self.handle_update(update)
+            except TelegramError as e:
+                log.warning("%s", e)
+                self.stop.wait(e.retry_after or 15)
+            except Exception:
+                log.exception("Lỗi vòng lặp Telegram")
+                self.stop.wait(15)
+
+
+def run_local_command(task):
+    argv = [sys.executable if part == "{python}" else part for part in task["command"]]
+    try:
+        env = clean_env(find_claude())
+    except ClaudeError:
+        env = {k: os.environ[k] for k in ("HOME", "PATH", "LANG", "TMPDIR") if k in os.environ}
+    # Python trong tiến trình con phải in tiếng Việt được dù launchd không đặt locale.
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        done = subprocess.run(argv, cwd=str(ROOT), env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=task.get("timeout_seconds", 300))
+    except subprocess.TimeoutExpired:
+        raise ClaudeError("Script chạy quá thời gian cho phép.")
+    except OSError as e:
+        raise ClaudeError(f"Không chạy được script: {e}")
+    if done.returncode:
+        raise ClaudeError(f"Script kết thúc với mã {done.returncode}: {done.stderr.strip()[-300:]}")
+    return done.stdout.strip()
+
+
+def serve():
+    from .web import make_server
+    DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock = open(DATA / "daemon.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("Aura đang chạy rồi.")
+    app = App()
+    server = make_server(app, app.config["web_port"])
+    loops = [app.worker, app.scheduler] + ([app.telegram_loop] if app.telegram else [])
+    for loop in loops:
+        threading.Thread(target=loop, daemon=True, name=loop.__name__).start()
+    log.info("Aura đang chạy tại http://127.0.0.1:%s", server.server_port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        app.stop.set()
+        lock.close()

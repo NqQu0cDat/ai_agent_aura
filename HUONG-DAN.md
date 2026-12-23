@@ -1,0 +1,114 @@
+# Aura: hướng dẫn cài đặt
+
+Aura là một chương trình nhỏ chạy nền trên máy Mac. Nó gọi Claude Code bằng đăng nhập gói Pro của bạn, chạy tác vụ theo lịch, và trò chuyện với bạn qua bot Telegram lẫn app trên máy Mac. Hai nơi dùng chung một cuộc hội thoại.
+
+## Đã thử và chưa thử
+
+| Phần | Tình trạng |
+| --- | --- |
+| Lịch chạy, chạy bù, hàng đợi, giới hạn lượt gọi | Đã thử tự động trên Linux, Python 3.9 và 3.13 |
+| Lớp chặn tính phí API | Đã thử trên Linux với Claude Code giả |
+| Bot Telegram | Đã thử với máy chủ Telegram giả, chưa thử với Telegram thật |
+| Giao diện app | Đã thử trên Chromium, chưa thử trên Safari |
+| Các cờ dòng lệnh của Claude Code | Claude Code thật 2.1.357 nhận đủ các cờ, nhưng chưa có lượt trả lời thật nào |
+| Quyền đọc và ghi của Claude | **Chưa thử thật**, bước 3 sẽ thử |
+| Đăng nhập gói Pro, Keychain, chạy nền bằng launchd, thông báo macOS, Add to Dock | **Chưa thử trên máy Mac** |
+
+## Giả định
+
+- Bạn dùng macOS Sonoma (14) trở lên, cần cho Add to Dock của Safari.
+- Máy có Python 3.9 trở lên và Claude Code 2.1.314 trở lên. Aura không cần thư viện Python nào khác.
+- Thư mục cài là `~/Project/Aura`. Đừng đặt trong Desktop, Documents hay Downloads vì macOS chặn tiến trình nền đọc các nơi đó.
+
+## Cài đặt
+
+Chạy từng bước trong Terminal. Trước bước 6, Aura chỉ chạy khi bạn gõ lệnh.
+
+**1. Tắt usage credits.** Mở <https://claude.ai/settings/usage> và tắt mục Usage credits. Khi đó hết hạn mức thì Claude dừng, không phát sinh tiền.
+
+**2. Lấy mã nguồn và kiểm tra máy.** Bỏ qua hai dòng đầu nếu thư mục đã có sẵn.
+
+```bash
+mkdir -p ~/Project
+git clone https://github.com/NqQu0cDat/ai_agent_aura.git ~/Project/Aura
+cd ~/Project/Aura
+./aura doctor
+```
+
+`doctor` chỉ đọc, không thay đổi gì. Nếu báo thiếu:
+
+- Thiếu Claude Code hoặc bản cũ: cài theo <https://code.claude.com/docs/en/setup>, hoặc chạy `claude update`.
+- Chưa đăng nhập: chạy `claude auth login`, chọn tài khoản claude.ai có gói Pro, **không** chọn Anthropic Console.
+- Không có `python3`: chạy `xcode-select --install`.
+
+**3. Thử gọi Claude.** Bước này tốn một chút hạn mức. Nó cũng kiểm tra rằng Claude không đọc được dữ liệu riêng và không sửa được cấu hình.
+
+```bash
+./aura test-claude
+```
+
+Cần đủ bốn dòng OK. Nếu có dòng LỖI, đừng làm tiếp và gửi kết quả cho mình.
+
+**4. Nối Telegram.** Trong Telegram, nhắn `/newbot` cho [@BotFather](https://t.me/BotFather) để lấy token, rồi chạy:
+
+```bash
+./aura setup-telegram
+```
+
+Dán token vào Terminal (đừng gửi token vào chat này), rồi gửi mã hiện ra cho bot. Từ đó bot chỉ nghe đúng tài khoản của bạn. Tin nhắn với bot đi qua máy chủ Telegram và không được mã hóa đầu cuối, nên đừng gửi mật khẩu hay số thẻ.
+
+**5. Chạy thử.**
+
+```bash
+./aura test-notify
+./aura serve
+```
+
+Mở <http://127.0.0.1:8765> bằng Safari và nhắn thử, rồi nhắn thử cho bot. Nếu không thấy thông báo macOS, vào System Settings > Notifications và cho phép Script Editor. Nhấn Ctrl+C để dừng.
+
+**6. Cho chạy nền.** Lệnh này hỏi lại trước khi tạo tệp `~/Library/LaunchAgents/com.aura.agent.plist`.
+
+```bash
+./aura install
+```
+
+Sau đó mở lại địa chỉ trên bằng Safari, chọn File > Add to Dock. Aura thành một app riêng trên Dock.
+
+**Gỡ bỏ:** `./aura uninstall`, rồi xóa thư mục `~/Project/Aura` và `~/.config/aura`.
+
+## Dùng hằng ngày
+
+Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả hai nơi: `/moi` (hội thoại mới), `/viec` (xem tác vụ), `/chay <id>`, `/dung`, `/tieptuc`, `/trangthai`.
+
+Khi máy ngủ hoặc tắt, Aura không chạy và bot không trả lời. Máy thức dậy thì Aura trả lời tin đang chờ, và mỗi tác vụ chạy bù tối đa một lần nếu còn trong hạn `catch_up_hours`.
+
+## Thêm tác vụ theo lịch
+
+Sửa `config/tasks.json`, lưu lại là có hiệu lực, không cần khởi động lại. Tác vụ "Bản tin sáng" đang tắt; đổi `enabled` thành `true` để bật.
+
+- `type: "command"` chạy một script và **không tốn hạn mức**. Script in gì thì Aura báo cái đó, không in gì thì im lặng, mã thoát khác 0 là lỗi.
+- `type: "claude"` gửi nội dung `prompt_file` cho Claude với danh sách `tools` được phép. Claude trả lời đúng `KHONG_CO_GI_MOI` thì Aura im lặng.
+- `schedule` là `{"times": ["07:30"], "days": ["mon", "fri"]}` hoặc `{"every_minutes": 60, "between": ["08:00", "22:00"]}`.
+
+Công cụ mới (lịch, săn sale, tìm job) đặt ở `.claude/skills/<tên>/`. Script nào cần Claude thì gọi `python3 -m aura_core ask --stdin --tools WebSearch` từ thư mục gốc để dùng chung giới hạn và lớp chặn tính phí.
+
+Tác vụ `command` chạy với toàn quyền của tài khoản máy bạn, và `tools` có `Bash` thì Claude cũng vậy. Chỉ thêm thứ bạn đã đọc và tin.
+
+## Giữ hạn mức gói Pro
+
+Hạn mức dùng chung với claude.ai và Claude Code bạn dùng hằng ngày. Trong `config/aura.json`:
+
+- `max_claude_runs_per_day` (40) và `max_scheduled_claude_runs_per_day` (8) là số mình đặt tạm, không phải con số của Anthropic.
+- `model` là `sonnet`. Đổi thành `haiku` để nhẹ hơn.
+- `session_idle_hours` (6): im lặng quá lâu thì tự mở hội thoại mới, vì hội thoại dài tốn hạn mức hơn.
+
+Sửa tệp này xong cần chạy lại `./aura install`.
+
+## Xử lý lỗi
+
+| Thấy gì | Làm gì |
+| --- | --- |
+| "Đã dừng để tránh tính phí API" | Chạy `claude auth logout` rồi `claude auth login`. Nếu vẫn báo, xem `~/.claude/settings.json` có `apiKeyHelper` hay `ANTHROPIC_API_KEY` không |
+| `doctor` báo OK nhưng chạy nền báo chưa đăng nhập | Có thể Keychain đang khóa. Mở `claude` một lần trong Terminal, chọn Always Allow nếu macOS hỏi |
+| App báo mất kết nối | `./aura status`, rồi xem `data/aura.log` |
+| Đổi phiên bản Python hoặc chuyển thư mục | Chạy lại `./aura install` |

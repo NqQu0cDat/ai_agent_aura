@@ -1,0 +1,297 @@
+"""Chạy: python3 -m unittest discover -s tests"""
+import http.client
+import json
+import os
+import plistlib
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+TMP = Path(tempfile.mkdtemp())
+os.environ["AURA_DATA_DIR"] = str(TMP / "data")
+os.environ["AURA_SECRETS"] = str(TMP / "cfg" / "secrets.json")
+os.environ["HOME"] = str(TMP)
+os.environ["AURA_CLAUDE_BIN"] = str(Path(__file__).with_name("fake_claude.py"))
+
+from aura_core import __main__ as cli, app as app_module, claude, paths, tasks  # noqa: E402
+from aura_core.notify import Telegram, TelegramError, split_text  # noqa: E402
+from aura_core.store import Store  # noqa: E402
+from aura_core.web import make_server  # noqa: E402
+
+CONFIG = paths.load_config()
+
+
+def mode(name):
+    (TMP / "mode").write_text(name)
+    (TMP / "calls.jsonl").write_text("")
+
+
+def calls():
+    return [json.loads(x) for x in (TMP / "calls.jsonl").read_text().splitlines()]
+
+
+class FakeTelegram(Telegram):
+    def __init__(self):
+        self.chat_id, self.sent = 42, []
+
+    def call(self, method, http_timeout=30, **params):
+        if method == "sendMessage":
+            self.sent.append(params["text"])
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        mode("ok")
+        self.store = Store(Path(tempfile.mkdtemp(dir=TMP)) / "a.db")
+        self.runner = claude.ClaudeRunner(self.store, dict(CONFIG))
+
+
+class ClaudeTests(Base):
+    def test_env_and_flags(self):
+        bad = {"ANTHROPIC_API_KEY": "sk", "ANTHROPIC_AUTH_TOKEN": "t", "CLAUDE_CODE_USE_BEDROCK": "1",
+               "ANTHROPIC_BASE_URL": "http://x", "ANTHROPIC_PROFILE": "p"}
+        with mock.patch.dict(os.environ, bad):
+            answer, session = self.runner.run("chào bạn")
+        self.assertEqual((answer, session), ("trả lời: chào bạn", "s1"))
+        for call in calls():
+            self.assertFalse([k for k in call["env"] if k.startswith(("ANTHROPIC", "CLAUDE"))])
+        argv = calls()[-1]["argv"]
+        self.assertNotIn("--bare", argv)
+        self.assertNotIn("chào bạn", argv)
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Glob,Grep,WebSearch,WebFetch,Edit,Write,Skill")
+
+    def test_api_key_login_blocked_before_run(self):
+        for name in ("apikey", "loggedout"):
+            mode(name)
+            with self.assertRaises(claude.BillingGuardError):
+                self.runner.run("x")
+            self.assertEqual(len(calls()), 1)
+
+    def test_api_key_in_init_kills_process(self):
+        mode("initkey")
+        with self.assertRaises(claude.BillingGuardError):
+            self.runner.run("x")
+        time.sleep(3.5)
+        self.assertFalse((TMP / "leaked").exists())
+
+    def test_limit_pauses(self):
+        for name in ("limit", "limittext"):
+            mode(name)
+            self.store.set("claude_paused_until", None)
+            with self.assertRaises(claude.LimitError):
+                self.runner.run("x")
+            count = len(calls())
+            with self.assertRaises(claude.LimitError):
+                self.runner.run("x")
+            self.assertEqual(len(calls()), count)
+
+    def test_timeout_and_daily_caps(self):
+        mode("slow")
+        with self.assertRaisesRegex(claude.ClaudeError, "quá 1 giây"):
+            self.runner.run("x", timeout=1)
+        mode("ok")
+        self.runner.config["max_scheduled_claude_runs_per_day"] = 1
+        self.runner.run("x", kind="scheduled")
+        with self.assertRaises(claude.LimitError):
+            self.runner.run("x", kind="scheduled")
+        self.runner.run("x")
+        self.runner.config["max_claude_runs_per_day"] = 1
+        with self.assertRaises(claude.LimitError):
+            self.runner.run("x")
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_times(self):
+        task = {"schedule": {"times": ["07:30"], "days": ["mon", "fri"]}, "catch_up_hours": 3}
+        old = datetime(2026, 12, 1)
+        self.assertEqual(tasks.is_due(task, old, datetime(2026, 12, 25, 9)), datetime(2026, 12, 25, 7, 30))
+        self.assertIsNone(tasks.is_due(task, old, datetime(2026, 12, 25, 11)))
+        self.assertIsNone(tasks.is_due(task, old, datetime(2026, 12, 24, 7, 31)))
+        self.assertIsNone(tasks.is_due(task, datetime(2026, 12, 25, 7, 30), datetime(2026, 12, 25, 8)))
+
+    def test_interval(self):
+        s = {"every_minutes": 60, "between": ["08:00", "22:00"]}
+        self.assertEqual(tasks.latest_slot(s, datetime(2026, 12, 23, 9, 59)), datetime(2026, 12, 23, 9))
+        self.assertEqual(tasks.latest_slot(s, datetime(2026, 12, 23, 3)), datetime(2026, 12, 22, 22))
+
+    def test_bad_config(self):
+        good = {"id": "a", "type": "command", "command": ["x"], "schedule": {"times": ["07:30"]}}
+        tasks.validate(good)
+        for change in ({"id": "A b"}, {"schedule": {"times": ["7h"]}}, {"schedule": {}}, {"command": "rm x"},
+                       {"schedule": {"times": ["07:30"], "days": ["t2"]}}, {"notify": ["zalo"]},
+                       {"type": "claude", "prompt_file": "../x"}):
+            with self.assertRaises(tasks.TaskConfigError):
+                tasks.validate({**good, **change})
+
+
+class AppTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.telegram = FakeTelegram()
+        self.app = app_module.App(self.store, dict(CONFIG), self.telegram, self.runner)
+
+    def drain(self):
+        while not self.app.jobs.empty():
+            self.app.jobs.get()()
+
+    def update(self, text, chat=42, sender=42, kind="private"):
+        self.app.handle_update({"message": {"text": text, "chat": {"id": chat, "type": kind}, "from": {"id": sender}}})
+
+    def test_telegram_owner_only(self):
+        self.update("lạ", chat=7, sender=7)
+        self.update("nhóm", sender=7)
+        self.update("nhóm", kind="group")
+        self.drain()
+        self.assertEqual((self.telegram.sent, calls()), ([], []))
+        self.update("chào")
+        self.drain()
+        self.assertEqual(self.telegram.sent, ["trả lời: chào"])
+
+    def test_shared_session_and_stale_session(self):
+        self.update("một")
+        self.drain()
+        self.app.handle_text("hai", "mac")
+        self.drain()
+        self.assertIn("--resume", calls()[-1]["argv"])
+        self.assertEqual(len(self.telegram.sent), 1)
+        mode("stale")
+        self.app.handle_text("ba", "mac")
+        self.drain()
+        self.assertEqual(self.store.messages_after(0)[-1]["text"], "trả lời: ba")
+        self.app.handle_text("/moi", "mac")
+        self.assertIsNone(self.store.get("session_id"))
+
+    def test_tick_runs_once_and_pause(self):
+        task = tasks.validate({"id": "t", "type": "command", "enabled": True, "notify": ["telegram"],
+                               "command": ["{python}", "-c", "print('có tin ấm áp')"],
+                               "schedule": {"times": ["07:30"]}})
+        with mock.patch.object(tasks, "load_tasks", return_value=[task]):
+            self.app.tick(datetime(2026, 12, 23, 7, 0))
+            self.app.tick(datetime(2026, 12, 23, 7, 31))
+            self.app.tick(datetime(2026, 12, 23, 7, 32))
+            for _ in range(50):
+                if self.telegram.sent:
+                    break
+                time.sleep(0.1)
+            time.sleep(0.3)
+            self.assertEqual(self.telegram.sent, ["t\ncó tin ấm áp"])
+            self.app.handle_text("/dung", "mac")
+            self.app.tick(datetime(2026, 12, 24, 7, 31))
+            self.app.handle_text("/tieptuc", "mac")
+            self.app.tick(datetime(2026, 12, 24, 7, 32))
+            time.sleep(0.5)
+            self.assertEqual(len(self.telegram.sent), 1)
+
+    def test_command_failure_and_silence(self):
+        base = {"id": "t", "name": "T", "type": "command", "notify": ["telegram"]}
+        self.app.run_task({**base, "command": ["{python}", "-c", "pass"]})
+        self.assertEqual(self.telegram.sent, [])
+        self.app.run_task({**base, "command": ["{python}", "-c", "raise SystemExit('hỏng')"]})
+        self.assertIn("hỏng", self.telegram.sent[0])
+
+    def test_web(self):
+        server = make_server(self.app, 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_port
+
+        def request(method, path, body=None, **headers):
+            c = http.client.HTTPConnection("127.0.0.1", port)
+            c.request(method, path, body, headers)
+            r = c.getresponse()
+            return r.status, r.read()
+
+        body = json.dumps({"text": "chào"})
+        self.assertEqual(request("GET", "/", Host="evil.com")[0], 403)
+        self.assertEqual(request("POST", "/api/send", body)[0], 403)
+        self.assertEqual(request("POST", "/api/send", body, **{"X-Aura": "1", "Origin": "http://evil.com"})[0], 403)
+        self.assertEqual(request("POST", "/api/send", "[]", **{"X-Aura": "1"})[0], 400)
+        self.assertEqual(request("POST", "/api/send", body, **{"X-Aura": "1"})[0], 200)
+        self.drain()
+        state = json.loads(request("GET", "/api/state?after=0")[1])
+        self.assertEqual([m["text"] for m in state["messages"]], ["chào", "trả lời: chào"])
+        server.shutdown()
+        server.server_close()
+
+
+class TelegramHttpTests(Base):
+    def test_poll_loop_and_token_not_leaked(self):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                method = self.path.rsplit("/", 1)[1]
+                seen.append((method, body))
+                result, code = {}, 200
+                if method == "getUpdates":
+                    result = [] if body["offset"] > 5 else [{"update_id": 5, "message": {
+                        "text": "chào", "chat": {"id": 42, "type": "private"}, "from": {"id": 42}}}]
+                    time.sleep(0.05)
+                if method == "boom":
+                    code = 401
+                data = json.dumps({"ok": code == 200, "result": result, "description": "Unauthorized"}).encode()
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        bot = Telegram("BIMAT", 42, f"http://127.0.0.1:{server.server_port}")
+        with self.assertRaises(TelegramError) as caught:
+            bot.call("boom")
+        self.assertNotIn("BIMAT", str(caught.exception))
+        app = app_module.App(self.store, dict(CONFIG), bot, self.runner)
+        threads = [threading.Thread(target=f, daemon=True) for f in (app.telegram_loop, app.worker)]
+        for thread in threads:
+            thread.start()
+        for _ in range(60):
+            if any(m == "sendMessage" for m, _b in seen):
+                break
+            time.sleep(0.1)
+        app.stop.set()
+        for thread in threads:
+            thread.join(3)
+        server.shutdown()
+        server.server_close()
+        sent = [b for m, b in seen if m == "sendMessage"]
+        self.assertEqual([(b["chat_id"], b["text"]) for b in sent], [(42, "trả lời: chào")])
+        self.assertEqual(self.store.get("telegram_offset"), "6")
+
+
+class MiscTests(unittest.TestCase):
+    def test_script_calls_claude_through_core(self):
+        mode("ok")
+        done = subprocess.run([sys.executable, "-m", "aura_core", "ask", "--stdin", "--tools", "WebSearch"],
+                              input="tìm", capture_output=True, encoding="utf-8", cwd=paths.ROOT)
+        self.assertEqual((done.returncode, done.stdout), (0, "trả lời: tìm\n"))
+        argv = calls()[-1]["argv"]
+        self.assertEqual(argv[argv.index("--tools") + 1], "WebSearch,Skill")
+        self.assertEqual(claude.ClaudeRunner(Store(TMP / "s.db"), dict(CONFIG)).run("x", json_schema="{}")[0], '{"a": 1}')
+
+    def test_split(self):
+        self.assertEqual("".join(split_text("a" * 5000)), "a" * 5000)
+        self.assertTrue(all(len(p) <= 2000 for p in split_text("dòng\n" * 1500)))
+
+    def test_secrets_private(self):
+        paths.save_secrets({"telegram_token": "x"})
+        self.assertEqual(paths.SECRETS.stat().st_mode & 0o777, 0o600)
+        paths.SECRETS.unlink()
+
+    def test_plist(self):
+        content = plistlib.loads(plistlib.dumps(cli.plist_content()))
+        self.assertEqual(content["ProgramArguments"][1:], ["-m", "aura_core", "serve"])
+
+
+if __name__ == "__main__":
+    unittest.main()

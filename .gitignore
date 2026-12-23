@@ -1,0 +1,11 @@
+# Dữ liệu riêng: hội thoại, nhật ký, ghi chú của agent
+/data/
+/notes/*
+!/notes/README.md
+.env
+secrets.json
+.claude/settings.local.json
+
+__pycache__/
+*.pyc
+.DS_Store
