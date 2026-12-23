@@ -25,9 +25,17 @@ ALLOWED_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "
                "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
                "__CF_USER_TEXT_ENCODING")
 AUTH_CACHE_SECONDS = 600
-# Các model nằm trong hạn mức gói Pro. Fable và biến thể [1m] tính vào usage credits,
-# và ở chế độ -p Claude Code tính tiền mà không hỏi, nên Aura không cho chọn.
-MODELS = {"haiku": "nhanh, nhẹ hạn mức nhất", "sonnet": "cân bằng, mặc định", "opus": "mạnh nhất, tốn hạn mức nhất"}
+# Các phiên bản đang hoạt động, mới nhất trước trong mỗi dòng (kiểm tra 23/12/2026):
+# https://platform.claude.com/docs/en/about-claude/model-deprecations
+# Không có Fable và biến thể [1m]: với gói Pro chúng tính vào usage credits, và ở chế độ -p
+# Claude Code tính tiền mà không hỏi.
+MODELS = {
+    "claude-opus-5-6": "mạnh nhất, tốn hạn mức nhất", "claude-opus-5-5": "", "claude-opus-5": "",
+    "claude-opus-4-8": "", "claude-opus-4-7": "", "claude-opus-4-6": "",
+    "claude-sonnet-5-6": "cân bằng, mặc định", "claude-sonnet-5-5": "", "claude-sonnet-5": "",
+    "claude-sonnet-4-6": "sắp ngừng với gói Pro",
+    "claude-haiku-5-5": "nhanh, nhẹ hạn mức nhất", "claude-haiku-4-5": "",
+}
 
 
 class ClaudeError(Exception):
@@ -89,10 +97,21 @@ def check_subscription(status):
             "rồi `claude auth login`, và xem phần Xử lý lỗi trong HUONG-DAN.md.")
 
 
+def find_model(text):
+    """"opus", "Opus 5.5", "opus-5-5" hay "claude-opus-5-5" thành mã model; không có thì None."""
+    key = re.sub(r"[\s._-]+", "-", str(text).strip().lower())
+    key = key if key.startswith("claude-") else "claude-" + key
+    if key in MODELS:
+        return key
+    return next((m for m in MODELS if re.fullmatch(re.escape(key) + r"-\d.*", m)), None) \
+        if re.fullmatch(r"claude-[a-z]+", key) else None
+
+
 def check_model(model):
-    if model not in MODELS and not re.fullmatch(r"claude-(haiku|sonnet|opus)-[0-9-]+", str(model)):
+    if model not in ("haiku", "sonnet", "opus") \
+            and not re.fullmatch(r"claude-(haiku|sonnet|opus)-[0-9-]+", str(model)):
         raise BillingGuardError(f"Model `{model}` không nằm trong hạn mức gói Pro nên Aura không dùng. "
-                                f"Chọn một trong: {', '.join(MODELS)}.")
+                                f"Chọn một trong: haiku, sonnet, opus.")
     return model
 
 
@@ -148,15 +167,16 @@ class ClaudeRunner:
         self.store = store
         self.config = config
         self.auth_checked = 0.0
+        self.last_model = None  # model thật của lượt chạy gần nhất, do Claude Code báo
 
-    def fetch_usage(self, model=None, timeout=45):
+    def fetch_usage(self, timeout=45):
         """Đọc hạn mức gói bằng lệnh cục bộ /usage: không gọi model nên không tốn hạn mức.
 
         Tài liệu ghi usage_report còn là thử nghiệm, nên thiếu trường nào thì bỏ qua trường đó.
         """
         claude_bin = find_claude()
         self._check_auth(claude_bin)
-        command = build_command(claude_bin, self.config, [], model=model) + ["--no-session-persistence"]
+        command = build_command(claude_bin, self.config, []) + ["--no-session-persistence"]
         try:
             done = subprocess.run(command, input="/usage", env=clean_env(claude_bin), cwd=str(ROOT), timeout=timeout,
                                   capture_output=True, encoding="utf-8", errors="replace")
@@ -169,7 +189,6 @@ class ClaudeRunner:
             except ValueError:
                 continue
             if isinstance(event, dict):
-                self._note_model(event, model)
                 report = event.get("usage_report") or report
         rates = (report or {}).get("rate_limits") or {}
         if not isinstance(rates.get("limits"), list):
@@ -180,11 +199,6 @@ class ClaudeRunner:
         self.store.set("usage", json.dumps({"ts": time.time(), "limits": limits}, ensure_ascii=False))
         credits = rates.get("extra_usage") or {}
         self.store.set("usage_credits_warning", "1" if credits.get("is_enabled") else None)
-
-    def _note_model(self, event, requested):
-        """Nhớ tên phiên bản thật đứng sau tên gọi tắt, ví dụ sonnet là claude-sonnet-5-6."""
-        if event.get("type") == "system" and event.get("subtype") == "init" and event.get("model"):
-            self.store.set(f"model:{requested or self.config['model']}", event["model"])
 
     def _check_auth(self, claude_bin):
         if time.time() - self.auth_checked > AUTH_CACHE_SECONDS:
@@ -215,8 +229,7 @@ class ClaudeRunner:
                                     resume, model, max_turns, json_schema)
             started, status = time.time(), "error"
             try:
-                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"],
-                                       model)
+                result = self._execute(command, claude_bin, prompt, timeout or self.config["timeout_seconds"])
                 status = "ok"
                 return result
             except LimitError:
@@ -229,7 +242,7 @@ class ClaudeRunner:
             finally:
                 self.store.log_run(kind, status, time.time() - started)
 
-    def _execute(self, command, claude_bin, prompt, timeout, model=None):
+    def _execute(self, command, claude_bin, prompt, timeout):
         process = subprocess.Popen(command, env=clean_env(claude_bin), cwd=str(ROOT), text=True,
                                    encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -265,7 +278,7 @@ class ClaudeRunner:
                 kind = event.get("type")
                 if kind == "system" and event.get("subtype") == "init":
                     init_seen = True
-                    self._note_model(event, model)
+                    self.last_model = event.get("model")
                     session = event.get("session_id")
                     if event.get("apiKeySource") != "none":
                         raise BillingGuardError("Đã dừng để tránh tính phí API: Claude Code báo đang dùng API key "

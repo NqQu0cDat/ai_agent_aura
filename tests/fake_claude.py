@@ -21,10 +21,11 @@ def out(**event):
 
 
 prompt = sys.stdin.read()
+model = sys.argv[sys.argv.index("--model") + 1]
 if mode == "stale" and "--resume" in sys.argv:
     print("No conversation found with session ID: x", file=sys.stderr)
     sys.exit(1)
-out(type="system", subtype="init", session_id="s1", model={"opus": "claude-opus-5-6"}.get(sys.argv[sys.argv.index("--model") + 1], "claude-sonnet-5-6"), apiKeySource="ANTHROPIC_API_KEY" if mode == "initkey" else "none")
+out(type="system", subtype="init", session_id="s1", model={"sonnet": "claude-sonnet-5-6"}.get(model, model), apiKeySource="ANTHROPIC_API_KEY" if mode == "initkey" else "none")
 if prompt == "/usage":
     limits = [{"kind": "session", "group": "session", "percent": 23, "resets_at": "2099-12-23T14:00:00Z",
                "severity": "normal", "is_active": True},

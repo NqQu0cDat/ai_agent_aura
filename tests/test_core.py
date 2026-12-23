@@ -196,13 +196,24 @@ class AppTests(Base):
     def test_change_model(self):
         self.app.handle_text("/model fable", "telegram")
         self.assertIn("Không có model này", self.telegram.sent[-1])
-        self.app.handle_text("/model Opus", "telegram")
-        self.assertIn("> opus", self.telegram.sent[-1])
-        self.app.handle_text("chào", "mac")
+        for typed, model in (("Opus", "claude-opus-5-6"), ("sonnet 4.6", "claude-sonnet-4-6"), ("opus 5", "claude-opus-5"),
+                             ("claude-haiku-4-5", "claude-haiku-4-5"), ("Opus 5.5", "claude-opus-5-5")):
+            self.app.handle_text(f"/model {typed}", "telegram")
+            self.assertEqual(self.app.chat_model(), model)
+        self.assertIn("dùng Opus 5.5", self.telegram.sent[-1])
+        self.app.handle_text("/model", "telegram")
+        self.assertIn("> Opus 5.5\n- Opus 5\n", self.telegram.sent[-1])
+        conversation = self.app.handle_text("chào", "mac")
+        self.app.set_model("haiku 4.5")
+        self.app.handle_text("nữa", "mac", conversation)
+        self.app.set_model("sonnet")
         self.drain()
-        argv = calls()[-1]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "opus")
-        self.assertIn("Model: Opus 5.6", self.app.status_text())
+        self.app.handle_text("nữa", "mac", conversation)
+        self.app.set_model("opus 4.8")
+        self.drain()
+        self.assertEqual([m["model"] for m in self.store.messages_after(0, conversation) if m["role"] == "assistant"],
+                         ["Opus 5.5", "Haiku 4.5", "Sonnet 5.6"])
+        self.assertIn("Model: Opus 4.8", self.app.status_text())
         self.app.run_task({"id": "t", "type": "claude", "prompt_file": "prompts/ban-tin-sang.md", "notify": []})
         argv = calls()[-1]["argv"]
         self.assertEqual(argv[argv.index("--model") + 1], CONFIG["model"])
@@ -305,7 +316,7 @@ class AppTests(Base):
         self.assertEqual(json.loads(request("GET", "/api/conversations?q=ten")[1])["conversations"][0]["title"], "Tên mới")
         for name, code in (("opus", 200), ("fable", 400)):
             self.assertEqual(request("POST", "/api/model", json.dumps({"text": name}), **{"X-Aura": "1"})[0], code)
-        self.assertEqual(self.app.chat_model(), "opus")
+        self.assertEqual(self.app.chat_model(), "claude-opus-5-6")
         self.assertEqual(request("POST", "/api/delete", about)[0], 403)
         self.assertEqual(request("POST", "/api/delete", about, **{"X-Aura": "1"})[0], 200)
         self.assertEqual(request("GET", f"/api/state?conversation={conversation}")[0], 404)

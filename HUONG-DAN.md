@@ -82,7 +82,7 @@ Nhắn bình thường để trò chuyện. Các lệnh dùng được ở cả 
 
 App trên Mac có thanh lịch sử bên trái: mở lại hội thoại cũ, tìm (gõ không dấu cũng được), đổi tên, xóa và chat tiếp. Tin nhắn từ Telegram cũng nằm ở đó. Tin nhắn tiếp theo trên Telegram nối vào hội thoại bạn vừa dùng gần nhất. Lịch sử lưu trên máy bạn, trong `data/aura.db`; xóa hội thoại trong app không xóa bản ghi mà Claude Code tự giữ ở `~/.claude/projects` hay tin nhắn trong Telegram.
 
-Đổi model cho trò chuyện ở menu dưới ô nhập, hoặc gõ `/model opus`. Có ba lựa chọn nằm trong gói Pro: `haiku`, `sonnet`, `opus`. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
+Đổi model cho trò chuyện ở menu dưới ô nhập, hoặc gõ `/model opus 5.5`. Mỗi câu trả lời trong app ghi rõ model đã dùng. Danh sách phiên bản nằm ở `MODELS` trong `aura_core/claude.py`, cần cập nhật khi Anthropic ra bản mới. Aura không cho dùng Fable vì với gói Pro model này [tính tiền qua usage credits](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
 Dòng dưới ô nhập cho biết model đang dùng và phần hạn mức gói Pro đã dùng, tính cả claude.ai. Trên Telegram, gõ `/trangthai`. Aura đọc số này bằng lệnh `/usage` của Claude Code, không tốn hạn mức; số có thể trễ vài phút.
 

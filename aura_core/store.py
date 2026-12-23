@@ -39,6 +39,8 @@ class Store:
         self.db.executescript(SCHEMA)
         self.db.create_function("fold", 1, fold)
         self._migrate()
+        if "model" not in {r["name"] for r in self._run("PRAGMA table_info(messages)")}:
+            self._run("ALTER TABLE messages ADD COLUMN model TEXT")
 
     def _run(self, sql, args=()):
         with self.lock:
@@ -95,17 +97,17 @@ class Store:
             if self.get("conversation_id") == str(conversation):
                 self.set("conversation_id", None)
 
-    def add_message(self, role, source, text, conversation=None):
+    def add_message(self, role, source, text, conversation=None, model=None):
         now = time.time()
         with self.lock:
             if conversation:
                 self._run("UPDATE conversations SET updated=? WHERE id=?", (now, conversation))
             return self.db.execute(
-                "INSERT INTO messages(ts, role, source, text, conversation_id) VALUES(?,?,?,?,?)",
-                (now, role, source, text, conversation)).lastrowid
+                "INSERT INTO messages(ts, role, source, text, conversation_id, model) VALUES(?,?,?,?,?,?)",
+                (now, role, source, text, conversation, model)).lastrowid
 
     def messages_after(self, last_id, conversation=None, limit=2000):
-        rows = self._run("SELECT id, ts, role, source, text FROM messages WHERE id > ? AND conversation_id IS ? "
+        rows = self._run("SELECT id, ts, role, source, text, model FROM messages WHERE id > ? AND conversation_id IS ? "
                          "ORDER BY id DESC LIMIT ?", (last_id, conversation, limit))
         return [dict(r) for r in reversed(rows)]
 

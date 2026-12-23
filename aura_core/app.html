@@ -39,7 +39,7 @@ form { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line
 textarea { flex:1; resize:none; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
 #usage { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:12px; color:var(--muted); }
 #foot { display:flex; align-items:center; gap:18px; padding:0 16px 12px; }
-#model { flex:none; font:inherit; font-size:12px; font-weight:600; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:7px; padding:3px 6px; }
+#model { flex:none; max-width:170px; font:inherit; font-size:12px; font-weight:600; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:7px; padding:3px 6px; }
 #usage span { display:inline-flex; align-items:center; gap:6px; }
 #usage i { width:56px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
 #usage i::before { content:""; display:block; height:100%; width:var(--used); background:var(--accent); }
@@ -80,7 +80,7 @@ function addText(parent, text) {
 function show(m) {
   const box = document.createElement("div"), meta = document.createElement("small");
   box.className = "msg " + m.role;
-  meta.textContent = new Date(m.ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " · " + (sources[m.source] || m.source);
+  meta.textContent = new Date(m.ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " · " + (sources[m.source] || m.source) + (m.model ? " · " + m.model : "");
   addText(box, m.text); box.append(meta); $("log").append(box);
 }
 async function post(path, body) {
@@ -150,9 +150,14 @@ function showUsage(u) {
   const key = JSON.stringify(u);
   if (key === usageKey) return;
   usageKey = key;
-  $("model").replaceChildren(...u.models.map(m => {
-    const o = document.createElement("option"); o.value = m.id; o.textContent = m.name + " (" + m.note + ")"; return o;
-  }));
+  const groups = new Map();
+  for (const m of u.models) {
+    const family = m.name.split(" ")[0], o = document.createElement("option");
+    if (!groups.has(family)) { const g = document.createElement("optgroup"); g.label = family; groups.set(family, g); }
+    o.value = m.id; o.textContent = m.name + (m.note ? " (" + m.note + ")" : "");
+    groups.get(family).append(o);
+  }
+  $("model").replaceChildren(...groups.values());
   $("model").value = u.model;
   const rows = u.limits.map(l => {
     const row = document.createElement("span"), bar = document.createElement("i");
