@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -469,8 +469,8 @@ class AppTests(Base):
         for name, code in (("opus", 200), ("fable", 400)):
             self.assertEqual(request("POST", "/api/model", json.dumps({"text": name}), **{"X-Aura": "1"})[0], code)
         self.assertEqual(self.app.chat_model(), "claude-opus-5-6")
-        self.assertEqual(set(json.loads(request("GET", "/api/finds")[1])), {"jobs", "deals"})
-        for path in ("/api/job", "/api/deal", "/api/sites"):
+        self.assertEqual(set(json.loads(request("GET", "/api/finds")[1])), {"jobs", "apps", "deals"})
+        for path in ("/api/job", "/api/apply", "/api/deal", "/api/sites"):
             self.assertEqual(request("POST", path, "{}")[0], 403)
             self.assertEqual(request("POST", path, "{}", **{"X-Aura": "1"})[0], 422)
         self.assertEqual(request("POST", "/api/delete", about)[0], 403)
@@ -561,6 +561,51 @@ class FindsTests(Base):
         for link, mark in ((self.LINK, "saved"), ("https://itviec.com/c", "lạ")):
             with self.assertRaises(finds.FindError):
                 finds.mark_job(self.store, link, mark, self.folder)
+
+    def apply(self, **body):
+        finds.change_application(self.store, body, self.folder)
+        return finds.applications(self.store)["items"]
+
+    def test_applications(self):
+        today = date.today().isoformat()
+        finds.mark_job(self.store, self.LINK, "applied", self.folder)
+        app = finds.applications(self.store)["items"][0]
+        self.assertEqual((app["title"], app["stage"], app["day"], app["log"]), ("Data Intern", "applied", today, [[today, "applied"]]))
+        app = self.apply(action="save", id=self.LINK, stage="interview", next="2999-01-05T09:30", note="Mang CV", title="Khác")[0]
+        self.assertEqual((app["title"], app["day"], app["next"], app["note"]), ("Data Intern", today, "2999-01-05T09:30", "Mang CV"))
+        self.assertEqual([s for _d, s in app["log"]], ["applied", "interview"])
+        app = self.apply(action="save", id=self.LINK, stage="interview")[0]
+        self.assertEqual((app["note"], len(app["log"])), ("Mang CV", 2))
+        # Bấm nhầm ở Việc làm hay tìm lần mới đều không làm mất ghi chú.
+        finds.mark_job(self.store, self.LINK, "applied", self.folder)
+        for mark in ("", "hidden", "saved"):
+            with self.assertRaises(finds.FindError):
+                finds.mark_job(self.store, self.LINK, mark, self.folder)
+        self.write_jobs([])
+        self.assertEqual(finds.applications(self.store)["items"][0]["note"], "Mang CV")
+        self.assertEqual(self.apply(action="remove", id=self.LINK), [])
+
+    def test_manual_applications(self):
+        apps = self.apply(action="add", title="BA ở nhóm Facebook", company="Cty A", day="2026-12-01", stage="closed")
+        apps = self.apply(action="add", title="DA", link="https://a.vn/1", day="2026-11-01")
+        self.assertEqual([(a["title"], a["manual"]) for a in apps], [("DA", True), ("BA ở nhóm Facebook", True)])
+        self.assertEqual(len(self.titles()), 2)  # không lẫn vào danh sách việc Aura tìm
+        self.assertEqual(self.apply(action="save", id="https://a.vn/1", title="DA 2", link="")[0]["title"], "DA 2")
+        # Dán link của tin Aura đã tìm thì dùng luôn tin đó.
+        self.assertFalse(next(a for a in self.apply(action="add", title="x", link=self.LINK) if a["title"] == "Data Intern")["manual"])
+        before = finds.applications(self.store)
+        for bad in ({"action": "add", "title": "x", "link": self.LINK}, {"action": "add"}, {"action": "add", "title": "x", "link": "javascript:alert(1)"},
+                    {"action": "add", "title": "x", "stage": "lạ"}, {"action": "add", "title": "x", "day": "2026-02-31"},
+                    {"action": "add", "title": "x", "next": "mai"}, {"action": "add", "title": "x", "note": "a" * 4001},
+                    {"action": "save", "id": "không có"}, {"action": "remove", "id": ["x"]}, {"action": "lạ"}):
+            with self.assertRaises(finds.FindError):
+                self.apply(**bad)
+        self.assertEqual(finds.applications(self.store), before)
+
+    def test_applied_mark_from_older_version(self):
+        self.store.set("job_marks", json.dumps({self.LINK: {"mark": "applied", "job": {"tieu_de": "Cũ", "link": self.LINK}}}))
+        self.assertEqual([(a["title"], a["stage"], a["day"]) for a in finds.applications(self.store)["items"]], [("Cũ", "applied", "")])
+        self.assertEqual(self.apply(action="save", id=self.LINK, stage="test")[0]["stage"], "test")
 
     def test_sites(self):
         (self.folder / "ho-so.json").write_text(json.dumps({"trang_web": ["a.vn", "b.vn", "c.vn"], "trang_tich_san": ["a.vn"], "trang_hay_chan": ["a.vn", "c.vn"]}))

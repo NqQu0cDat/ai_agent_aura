@@ -51,7 +51,7 @@ def make_server(app, port):
                     return self._send(404, {"error": "image"})
                 return self._send(200, file.read_bytes(), images.TYPES[file.suffix[1:]])
             if url.path == "/api/finds":
-                return self._send(200, {"jobs": finds.jobs(app.store), "deals": finds.deals()})
+                return self._send(200, {"jobs": finds.jobs(app.store), "apps": finds.applications(app.store), "deals": finds.deals()})
             if url.path == "/api/state":
                 try:
                     after = int(query.get("after", 0))
@@ -89,10 +89,12 @@ def make_server(app, port):
                 return self._send(400, {"error": "body"})
             if conversation is not None and not app.store.conversation(conversation):
                 return self._send(404, {"error": "conversation"})
-            if self.path in ("/api/job", "/api/deal", "/api/sites"):
+            if self.path in ("/api/job", "/api/apply", "/api/deal", "/api/sites"):
                 try:
                     if self.path == "/api/job":
                         finds.mark_job(app.store, text, body.get("mark"))
+                    elif self.path == "/api/apply":
+                        finds.change_application(app.store, body)
                     elif self.path == "/api/sites":
                         finds.choose_sites(body.get("sites"))
                     else:

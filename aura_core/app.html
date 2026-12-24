@@ -114,6 +114,9 @@ form textarea:focus-visible { outline:none; }
 .price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
 #pickSites { width:min(440px, 92vw); padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #pickSites::backdrop { background:rgb(0 0 0 / .45); }
 #pickSites form { margin:0; border:0; background:none; padding:20px 22px; } #pickSites h2 { margin:0 0 4px; font-size:19px; } #pickSites p { margin:0 0 12px; color:var(--muted); font-size:13px; }
+#editApp { width:min(480px, 92vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #editApp::backdrop { background:rgb(0 0 0 / .45); } #editApp form { margin:0; border:0; background:none; padding:20px 22px; } #editApp h2 { margin:0 0 12px; font-size:19px; } #editNote { margin:0 0 10px; color:var(--warn); font-size:13px; } #editNote:empty { display:none; }
+#editApp label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; } #editApp input, #editApp select, #editApp textarea { display:block; width:100%; box-sizing:border-box; min-height:36px; margin-top:4px; font:inherit; font-size:14px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 9px; } #editApp input:disabled { background:var(--hover); } #editApp .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #editApp .acts span { flex:1; } #editDrop { color:var(--warn); }
+#sheet .acts select { width:auto; margin:0; border-radius:16px; padding:4px 10px; font-size:13px; background:var(--bg); } .card .memo { margin-top:10px; font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; border-left:3px solid var(--line); padding-left:10px; } .stage { flex:none; font-size:13px; font-weight:600; border-radius:14px; padding:4px 12px; background:var(--hover); } .stage.test, .stage.interview { background:var(--mine); } .stage.offer { background:var(--good); color:var(--goodline); } .stage.closed { color:var(--muted); }
 #siteWide { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; border:1px dashed var(--line); border-radius:12px; padding:10px 14px; margin-bottom:12px; cursor:pointer; } #siteWide input { width:17px; height:17px; margin:0; accent-color:var(--accent); } #siteWide b { font-weight:500; } #siteWide small { grid-column:2; color:var(--muted); font-size:12.5px; }
 #siteList { max-height:46vh; overflow-y:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel); margin-bottom:12px; } #siteList label { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; } #siteList label + label { border-top:1px solid var(--line); } #siteList input { width:17px; height:17px; margin:0; accent-color:var(--accent); }
 #siteList span { margin-left:auto; font-size:12px; border-radius:12px; padding:2px 10px; background:var(--hover); color:var(--muted); } #siteList .yes { background:var(--good); color:var(--goodline); } #siteList .no { background:light-dark(#fbe9c6, #4a3a17); color:light-dark(#6b4a00, #f0cf85); } #pickSites .acts span { flex:1; } #siteGo:disabled { opacity:.5; }
@@ -133,10 +136,11 @@ form textarea:focus-visible { outline:none; }
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol><symbol id="i-photo" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="m3 13 3.5-3 2.5 2 3-3.5 3.5 3.5"/></symbol></svg>
+<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sent" viewBox="0 0 18 18"><rect x="3.5" y="3.5" width="11" height="12" rx="1.8"/><path d="M6.8 3.5V2.6h4.4v.9M6.3 10l1.9 1.9 3.6-3.9"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol><symbol id="i-photo" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="m3 13 3.5-3 2.5 2 3-3.5 3.5 3.5"/></symbol></svg>
 <nav id="rail" aria-label="Các mục"><b aria-hidden="true">A</b>
 <button id="chatPage"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
 <button id="jobsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-job"/></svg>Việc làm<i></i></button>
+<button id="appsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sent"/></svg>Ứng tuyển<i></i></button>
 <button id="dealsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sale"/></svg>Săn sale<i></i></button>
 <button id="tasksPage"><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg>Tác vụ</button>
 <button id="activity"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoạt động</button>
@@ -167,6 +171,7 @@ form textarea:focus-visible { outline:none; }
 <div id="ideas" hidden></div>
 <dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
 <dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><label id="siteWide"><input type="checkbox" value="tim-rong"><b>Tìm rộng trên mạng</b><small>Tìm thêm ở trang của công ty, trường học và trang việc làm khác. Tốn hạn mức hơn, tin đều chưa xác minh.</small></label><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
+<dialog id="editApp" aria-labelledby="editTitle"><form><h2 id="editTitle"></h2><p id="editNote" role="status"></p><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label><label>Link tin tuyển dụng<input name="link" type="url" maxlength="1000" placeholder="Không bắt buộc"></label><div class="two"><label>Trạng thái<select name="stage"></select></label><label>Ngày nộp<input name="day" type="date"></label></div><label>Lịch hẹn sắp tới<input name="next" type="datetime-local"></label><label>Ghi chú<textarea name="note" rows="4" maxlength="4000" placeholder="Người liên hệ, bản CV đã gửi, mức lương trao đổi…"></textarea></label><div class="acts"><button type="button" id="editDrop">Bỏ khỏi danh sách</button><span></span><button type="button" id="editCancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
@@ -600,10 +605,12 @@ document.addEventListener("click", e => {
 if (innerWidth <= 700) document.body.classList.add("closed");
 // Việc làm và săn sale: cửa sổ nổi. Mọi nội dung lấy từ web chỉ được đưa vào dưới dạng chữ.
 const SHEETS = {
-  jobs: { title: "Việc làm", task: "tim-viec", run: "Tìm việc mới", busy: "Đang tìm…", pills: [["all", "Tất cả"], ["new", "Mới"], ["saved", "Đã lưu"], ["applied", "Đã nộp"], ["hidden", "Đã ẩn"]] },
+  jobs: { title: "Việc làm", task: "tim-viec", run: "Tìm việc mới", busy: "Đang tìm…", pills: [["all", "Tất cả"], ["new", "Mới"], ["saved", "Đã lưu"], ["hidden", "Đã ẩn"]] },
+  apps: { title: "Ứng tuyển", run: "Thêm tin", pills: [["all", "Tất cả"], ["applied", "Đã nộp"], ["test", "Bài kiểm tra"], ["interview", "Phỏng vấn"], ["offer", "Có offer"], ["closed", "Kết thúc"]] },
   deals: { title: "Săn sale", task: "san-sale", run: "Kiểm tra giá", busy: "Đang xem giá…", pills: [["all", "Tất cả"], ["trang", "Vé xe"], ["may_bay", "Máy bay"], ["shop", "Shopee, khác"], ["hit", "Đạt mục tiêu"]] },
 };
-let finds = { jobs: { items: [], sites: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
+const STAGES = SHEETS.apps.pills.slice(1), QUIET = 14;
+let finds = { jobs: { items: [], sites: [] }, apps: { items: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
 let seen = new Set(); try { seen = new Set(JSON.parse(localStorage.getItem("seenJobs") || "[]")); } catch {}
 const el = (tag, cls, ...children) => { const n = node(tag, ...children); if (cls) n.className = cls; return n; };
 const icon = id => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + id); s.append(u); return s; };
@@ -625,12 +632,19 @@ async function loadFinds() {
 function badges() {
   const fresh = finds.jobs.items.filter(j => !j.cu && !j.dau && !seen.has(j.link)).length, hits = finds.deals.items.filter(d => d.hit && !d.expired).length;
   $("jobsPage").lastChild.textContent = fresh || ""; $("dealsPage").lastChild.textContent = hits || "";
+  $("appsPage").lastChild.textContent = finds.apps.items.filter(a => meets(a) && daysTo(a.next) <= 1).length || "";
   const box = (id, name, title, note) => { const b = node("button", icon(id), node("div", title, node("small", note))); b.addEventListener("click", () => openSheet(name)); return b; };
   const jobs = finds.jobs.items.filter(j => j.dau !== "hidden").length, deals = finds.deals.items.length;
   $("today").replaceChildren(
     box("i-job", "jobs", fresh ? fresh + " việc mới phù hợp" : jobs ? jobs + " việc đã tìm được" : "Chưa có việc nào", finds.jobs.date ? "Tìm ngày " + dayText(finds.jobs.date) : "Bấm để tìm lần đầu"),
     box("i-sale", "deals", hits ? hits + " mục đạt giá mong muốn" : deals ? "Đang theo dõi " + deals + " mục" : "Chưa theo dõi giá nào", hits ? "Bấm để xem giá" : "Chưa mục nào đạt mục tiêu"));
 }
+// Số ngày theo lịch từ hôm nay tới ngày iso; âm là đã qua.
+const daysTo = iso => Math.round((new Date(iso.slice(0, 10) + "T00:00") - new Date().setHours(0, 0, 0, 0)) / 864e5);
+const meets = a => a.stage !== "closed" && !!a.next && daysTo(a.next) >= 0;
+const quiet = a => a.stage === "applied" && !meets(a) && a.day && -daysTo(a.day) >= QUIET;
+const near = iso => { const n = daysTo(iso); return n === 0 ? "hôm nay" : n === 1 ? "ngày mai" : n === -1 ? "hôm qua" : n > 0 ? "còn " + n + " ngày" : -n + " ngày trước"; };
+const meetText = iso => new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
 async function change(path, body) {
   $("sheetNote").textContent = "";
   try {
@@ -656,7 +670,7 @@ function jobCard(j) {
     el("div", "top", tint(el("div", "logo", (j.cong_ty || "?").replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), j.cong_ty || ""),
       node("div", node("h4", j.tieu_de || "Không có tên"), el("div", "sub", [j.cong_ty, j.dia_diem, salary(j)].filter(Boolean).join(" · ")), el("div", "sub", [j.trang, j.han_nop ? "Hạn nộp " + dayText(j.han_nop) : "Không ghi hạn nộp", j.cu ? "Từ lần tìm trước" : j.moi ? "Mới" : ""].filter(Boolean).join(" · "))), ring),
     ...(j.xac_minh === false && j.bang_chung_con_mo ? [el("div", "sub", "Dấu hiệu tìm thấy: " + j.bang_chung_con_mo)] : []),
-    tags, el("div", "acts", go, act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act(j.dau === "applied" ? "Đã nộp" : "Đánh dấu đã nộp", () => mark("applied"), j.dau === "applied"), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden")), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
+    tags, el("div", "acts", go, ...(j.dau === "applied" ? [act("Đã nộp, xem ở Ứng tuyển", () => openSheet("apps"), true)] : [act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act("Đánh dấu đã nộp", async () => { if (await mark("applied")) $("sheetNote").textContent = "Đã thêm vào mục Ứng tuyển, ngày nộp là hôm nay."; }), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden"))]), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
 }
 function spark(d) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), all = d.history.map(h => h[1]).concat(d.target || []), lo = Math.min(...all), span = Math.max(...all) - lo || 1, t0 = d.history[0][0], width = d.history.at(-1)[0] - t0 || 1;
@@ -683,9 +697,51 @@ function dealCard(d) {
   body.append(acts);
   return el("article", "card" + (d.hit && !d.expired ? " hit" : ""), ...(flag ? [el("div", "flag", flag)] : []), body);
 }
+const stageName = id => (STAGES.find(s => s[0] === id) || [id, id])[1];
+const stageOptions = now => STAGES.map(([id, name]) => { const o = node("option", name); o.value = id; o.selected = id === now; return o; });
+function appCard(a) {
+  const pick = node("select", ...stageOptions(a.stage)); pick.setAttribute("aria-label", "Trạng thái của " + a.title);
+  pick.addEventListener("change", async () => { if (!await change("/api/apply", { action: "save", id: a.id, stage: pick.value })) pick.value = a.stage; });
+  const tags = el("div", "tags"), acts = el("div", "acts");
+  if (quiet(a)) tags.append(el("span", "warn", -daysTo(a.day) + " ngày chưa có phản hồi"));
+  if (a.next && a.stage !== "closed") tags.append(el("span", meets(a) ? "warn" : "", "Hẹn " + meetText(a.next) + " (" + near(a.next) + ")"));
+  if (a.link) { const go = link(a.link, "Xem tin gốc"); go.className = "solid"; acts.append(go); }
+  acts.append(pick, act("Sửa, ghi chú", () => editApp(a)), act("Hỏi Aura", () => askAura((a.stage === "interview" ? "Giúp mình chuẩn bị phỏng vấn vị trí " : "Mình đã nộp vị trí ") + a.title + (a.company ? " ở " + a.company : "") + (a.stage === "interview" ? "." : ". Bước tiếp theo mình nên làm gì?") + (a.link ? " " + a.link : ""))));
+  const body = el("div", "in", el("div", "top", tint(el("div", "logo", (a.company || a.title).replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), a.company),
+    node("div", node("h4", a.title || "Không có tên"), el("div", "sub", [a.company, a.place].filter(Boolean).join(" · ")), el("div", "sub", [a.day ? "Nộp " + dayText(a.day) + " (" + near(a.day) + ")" : "Chưa ghi ngày nộp", a.manual ? "Bạn tự thêm" : ""].filter(Boolean).join(" · "))), el("span", "stage " + a.stage, stageName(a.stage))));
+  if (tags.childNodes.length) body.append(tags);
+  if (a.note) body.append(el("div", "memo", a.note));
+  if (a.log.length > 1) body.append(node("details", node("summary", "Các bước đã qua"), node("ul", ...a.log.map(([day, stage]) => node("li", dayText(day) + ": " + stageName(stage))))));
+  body.append(acts); return el("article", "card", body);
+}
+function appsAside() {
+  const find = node("input"); find.type = "search"; find.placeholder = "Vị trí, công ty, ghi chú"; find.value = query; find.setAttribute("aria-label", "Tìm trong tin đã nộp");
+  find.addEventListener("input", () => { query = find.value; drawSheet(true); });
+  const all = finds.apps.items, list = (rows, text, none) => rows.length ? node("ul", ...rows.map(a => node("li", text(a)))) : node("p", none), name = a => a.title + (a.company ? ", " + a.company : "");
+  return [node("div", node("h3", "Tìm"), find),
+    node("div", node("h3", "Lịch hẹn sắp tới"), list(all.filter(meets), a => meetText(a.next) + ": " + name(a), "Chưa có lịch hẹn nào.")),
+    node("div", node("h3", "Nên hỏi lại"), list(all.filter(quiet), name, "Tin nộp quá " + QUIET + " ngày chưa có phản hồi sẽ hiện ở đây."))];
+}
+let editing = null;
+const editForm = $("editApp").firstChild, field = name => editForm.elements.namedItem(name);
+function editApp(a) {
+  editing = a; const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  $("editTitle").textContent = a ? "Sửa tin đã nộp" : "Thêm tin đã nộp"; $("editNote").textContent = ""; $("editDrop").hidden = !a;
+  field("stage").replaceChildren(...stageOptions(a ? a.stage : "applied"));
+  for (const k of ["title", "company", "link", "day", "next", "note"]) field(k).value = a ? a[k] : k === "day" ? today.toISOString().slice(0, 10) : "";
+  for (const k of ["title", "company", "link"]) field(k).disabled = !!a && !a.manual;
+  $("editApp").showModal();
+}
+async function saveApp(body) {
+  if (await change("/api/apply", body)) { $("editApp").close(); if (sheet) drawSheet(); } else { $("editNote").textContent = $("sheetNote").textContent; $("sheetNote").textContent = ""; }
+}
+editForm.addEventListener("submit", e => { e.preventDefault(); saveApp({ action: editing ? "save" : "add", ...(editing ? { id: editing.id } : {}), ...Object.fromEntries(new FormData(editForm)) }); });
+$("editCancel").addEventListener("click", () => $("editApp").close());
+$("editDrop").addEventListener("click", () => { if (confirm("Bỏ " + editing.title + " khỏi mục Ứng tuyển? Ghi chú và lịch hẹn của tin này sẽ mất.")) saveApp({ action: "remove", id: editing.id }); });
 function shown(items) {
   if (sheet === "deals") return items.filter(d => pill === "all" || (pill === "hit" ? d.hit && !d.expired : pill === "shop" ? ["shopee", "thu_cong"].includes(d.type) : d.type === pill));
   const q = query.trim().toLowerCase();
+  if (sheet === "apps") return items.filter(a => (pill === "all" || a.stage === pill) && (!q || [a.title, a.company, a.note].join(" ").toLowerCase().includes(q)));
   return items.filter(j => (pill === "all" ? j.dau !== "hidden" : pill === "new" ? !j.cu && j.moi && j.dau !== "hidden" : j.dau === pill)
     && (!picked.place.size || j.noi.some(n => picked.place.has(n))) && (!picked.site.size || picked.site.has(j.trang))
     && (!q || [j.tieu_de, j.cong_ty, ...(j.ky_nang || [])].join(" ").toLowerCase().includes(q)));
@@ -719,28 +775,30 @@ function dealsAside() {
   return [form];
 }
 function drawSheet(keepAside) {
-  const info = SHEETS[sheet], data = finds[sheet], rows = shown(data.items), busy = running[info.task];
+  const info = SHEETS[sheet], data = finds[sheet], rows = shown(data.items), busy = info.task && running[info.task];
   $("sheetTitle").textContent = info.title;
-  $("sheetInfo").textContent = sheet === "jobs" ? rows.length + " tin" + (data.date ? " · tìm ngày " + dayText(data.date) : "") : rows.length + " mục đang theo dõi";
-  $("sheetRun").textContent = busy ? info.busy : info.run; $("sheetRun").disabled = !!busy || running[info.task] === undefined;
-  $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name, () => { pill = id; drawSheet(true); }, pill === id)));
-  const none = el("div", "none", node("b", data.items.length ? "Không có mục nào khớp bộ lọc" : sheet === "jobs" ? "Chưa có việc nào" : "Chưa theo dõi mục nào"), data.items.length ? "Thử bỏ bớt bộ lọc." : sheet === "jobs" ? data.date ? "Lần tìm ngày " + dayText(data.date) + " không ra tin nào hợp tiêu chí." : "Bấm Tìm việc mới để Aura tìm lần đầu." : "Thêm mục ở cột bên cạnh.");
+  $("sheetInfo").textContent = sheet === "jobs" ? rows.length + " tin" + (data.date ? " · tìm ngày " + dayText(data.date) : "") : sheet === "apps" ? rows.length + " tin đã nộp" : rows.length + " mục đang theo dõi";
+  $("sheetRun").textContent = busy ? info.busy : info.run; $("sheetRun").disabled = !!info.task && (!!busy || running[info.task] === undefined);
+  $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name + (sheet === "apps" && id !== "all" ? " " + data.items.filter(a => a.stage === id).length : ""), () => { pill = id; drawSheet(true); }, pill === id)));
+  const none = el("div", "none", node("b", data.items.length ? "Không có mục nào khớp bộ lọc" : { jobs: "Chưa có việc nào", apps: "Chưa có tin đã nộp", deals: "Chưa theo dõi mục nào" }[sheet]), data.items.length ? "Thử bỏ bớt bộ lọc." : sheet === "jobs" ? data.date ? "Lần tìm ngày " + dayText(data.date) + " không ra tin nào hợp tiêu chí." : "Bấm Tìm việc mới để Aura tìm lần đầu." : sheet === "apps" ? "Bấm Đánh dấu đã nộp ở một tin trong Việc làm, hoặc Thêm tin nếu bạn nộp ở nơi khác." : "Thêm mục ở cột bên cạnh.");
   const at = $("cards").scrollTop, opened = new Set([...$("cards").querySelectorAll("details[open]")].map(n => n.dataset.key));
-  $("cards").replaceChildren(...(rows.length ? rows.map(r => { const c = sheet === "jobs" ? jobCard(r) : dealCard(r), more = c.querySelector("details"); if (more) { more.dataset.key = r.link; more.open = opened.has(r.link); } return c; }) : [none]));
+  $("cards").replaceChildren(...(rows.length ? rows.map(r => { const c = { jobs: jobCard, apps: appCard, deals: dealCard }[sheet](r), more = c.querySelector("details"); if (more) { more.dataset.key = r.id || r.link; more.open = opened.has(more.dataset.key); } return c; }) : [none]));
   $("cards").scrollTop = at;
-  if (!keepAside) $("aside").replaceChildren(...(sheet === "jobs" ? jobsAside() : dealsAside()));
+  if (!keepAside) $("aside").replaceChildren(...{ jobs: jobsAside, apps: appsAside, deals: dealsAside }[sheet]());
 }
+const SHEET_PAGES = Object.keys(SHEETS).map(name => name + "Page");
 function openSheet(name) {
   sheet = name; pill = "all"; query = ""; picked = { place: new Set(), site: new Set() }; $("sheetNote").textContent = "";
-  $(name + "Page").setAttribute("aria-current", "true"); drawSheet(); $("cards").scrollTop = 0; $("sheet").showModal(); loadFinds();
+  for (const id of SHEET_PAGES) $(id).removeAttribute("aria-current");
+  $(name + "Page").setAttribute("aria-current", "true"); drawSheet(); $("cards").scrollTop = 0; if (!$("sheet").open) $("sheet").showModal(); loadFinds();
   if (name === "jobs") { for (const j of finds.jobs.items) seen.add(j.link); try { localStorage.setItem("seenJobs", JSON.stringify([...seen].slice(-500))); } catch {} badges(); }
 }
-$("sheet").addEventListener("close", () => { sheet = null; for (const id of ["jobsPage", "dealsPage"]) $(id).removeAttribute("aria-current"); });
+$("sheet").addEventListener("close", () => { sheet = null; for (const id of SHEET_PAGES) $(id).removeAttribute("aria-current"); });
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) $("sheet").close(); });
 $("shut").addEventListener("click", () => $("sheet").close());
-$("jobsPage").addEventListener("click", () => openSheet("jobs")); $("dealsPage").addEventListener("click", () => openSheet("deals"));
+$("jobsPage").addEventListener("click", () => openSheet("jobs")); $("appsPage").addEventListener("click", () => openSheet("apps")); $("dealsPage").addEventListener("click", () => openSheet("deals"));
 $("sheetRun").addEventListener("click", async () => {
-  if (sheet === "jobs") openSites(); else runTask();
+  if (sheet === "jobs") openSites(); else if (sheet === "apps") editApp(null); else runTask();
 });
 const siteBoxes = () => [...$("siteList").querySelectorAll("input")];
 function siteCount() {

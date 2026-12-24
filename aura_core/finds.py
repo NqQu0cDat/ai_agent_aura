@@ -12,7 +12,7 @@ import sys
 import time
 import uuid
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlparse
 
 from .paths import ROOT
@@ -23,6 +23,7 @@ JOBS = SKILLS / "tim-viec"
 DEALS = SKILLS / "san-sale"
 WIDE = "tim-rong"  # ô "Tìm rộng trên mạng", cùng tên với tim_viec.py
 MARKS = ("saved", "applied", "hidden", "")
+STAGES = ("applied", "test", "interview", "offer", "closed")
 DAY = 86400
 
 
@@ -63,7 +64,7 @@ def jobs(store, folder=JOBS):
     latest = _load(folder / "ket-qua" / "moi-nhat.json", {})
     profile = _load(folder / "ho-so.json", {})
     marked, found = marks(store), {}
-    for old, rows in ((True, [m["job"] for m in marked.values() if m["mark"] != "hidden"]), (False, latest.get("tin") or [])):
+    for old, rows in ((True, [m["job"] for m in marked.values() if m["mark"] != "hidden" and not m["job"].get("tay")]), (False, latest.get("tin") or [])):
         for job in rows:
             if isinstance(job, dict) and _link(job.get("link")):
                 found[job["link"]] = {**job, "cu": old, "dau": marked.get(job["link"], {}).get("mark", ""),
@@ -105,15 +106,95 @@ def choose_sites(names, folder=JOBS):
 def mark_job(store, link, mark, folder=JOBS):
     if mark not in MARKS:
         raise FindError("Dấu không hợp lệ.")
+    with store.lock:
+        kept, job = marks(store), _found(store, link, folder)
+        if job is None and link not in kept:
+            raise FindError("Không còn tin này.")
+        if kept.get(link, {}).get("mark") == "applied":
+            if mark == "applied":
+                return
+            raise FindError("Tin này đang ở mục Ứng tuyển. Hãy bỏ nó ở đó trước.")
+        if mark:
+            kept[link] = {"mark": mark, "job": job or kept[link]["job"]}
+            if mark == "applied":
+                today = date.today().isoformat()
+                kept[link]["apply"] = {"stage": "applied", "day": today, "log": [[today, "applied"]]}
+        else:
+            kept.pop(link, None)
+        store.set("job_marks", json.dumps(kept, ensure_ascii=False))
+
+
+def _found(store, link, folder):
+    """Tin đang có trong danh sách việc làm, bỏ các trường chỉ dùng để hiện."""
     job = next((j for j in jobs(store, folder)["items"] if j["link"] == link), None)
-    kept = marks(store)
-    if job is None and link not in kept:
-        raise FindError("Không còn tin này.")
-    if mark:
-        kept[link] = {"mark": mark, "job": {k: v for k, v in (job or kept[link]["job"]).items() if k not in ("cu", "dau", "noi", "trang")}}
-    else:
-        kept.pop(link, None)
-    store.set("job_marks", json.dumps(kept, ensure_ascii=False))
+    return job and {k: v for k, v in job.items() if k not in ("cu", "dau", "noi", "trang")}
+
+
+def applications(store):
+    """Các tin đã nộp: có lịch hẹn sắp tới đứng đầu, rồi tới tin mới nộp; tin đã kết thúc nằm cuối."""
+    items, today = [], date.today().isoformat()
+    for key, kept in marks(store).items():
+        if kept["mark"] != "applied":
+            continue
+        job, apply = kept["job"], kept.get("apply") or {}  # tin đánh dấu từ bản cũ chưa có phần apply
+        items.append({"id": key, "title": job.get("tieu_de") or "", "company": job.get("cong_ty") or "",
+                      "place": job.get("dia_diem") or "", "link": _link(job.get("link")), "manual": bool(job.get("tay")),
+                      "stage": apply.get("stage", "applied"), "day": apply.get("day") or "", "next": apply.get("next") or "",
+                      "note": apply.get("note") or "", "log": apply.get("log") or []})
+    items.sort(key=lambda a: a["day"], reverse=True)
+    items.sort(key=lambda a: (a["stage"] == "closed", a["next"] if a["next"] >= today else "~"))
+    return {"items": items}
+
+
+def _when(value, pattern, message):
+    if value:
+        try:
+            if not re.fullmatch(pattern, value):
+                raise ValueError
+            datetime.fromisoformat(value)
+        except ValueError:
+            raise FindError(message)
+    return value
+
+
+def change_application(store, body, folder=JOBS):
+    """Thêm, sửa hay bỏ một tin đã nộp. Khi sửa, trường nào không gửi lên thì giữ nguyên."""
+    fields = {k: body[k].strip() for k in ("title", "company", "link", "stage", "day", "next", "note") if isinstance(body.get(k), str)}
+    key, action = body.get("id"), body.get("action")
+    with store.lock:
+        kept = marks(store)
+        if action in ("save", "remove") and (not isinstance(key, str) or kept.get(key, {}).get("mark") != "applied"):
+            raise FindError("Không còn tin này trong mục Ứng tuyển.")
+        if action == "remove":
+            kept.pop(key)
+        elif action in ("add", "save"):
+            if any(len(v) > (4000 if k == "note" else 1000) for k, v in fields.items()):
+                raise FindError("Nội dung quá dài.")
+            if fields.get("stage", "applied") not in STAGES:
+                raise FindError("Trạng thái không hợp lệ.")
+            _when(fields.get("day"), r"\d{4}-\d\d-\d\d", "Ngày nộp không hợp lệ.")
+            _when(fields.get("next"), r"\d{4}-\d\d-\d\dT\d\d:\d\d", "Lịch hẹn không hợp lệ.")
+            if fields.get("link") and not _link(fields["link"]):
+                raise FindError("Link phải bắt đầu bằng http:// hoặc https://.")
+            if action == "add":
+                link = fields.get("link", "")
+                if any(k["mark"] == "applied" and link and link in (i, k["job"].get("link")) for i, k in kept.items()):
+                    raise FindError("Tin này đã có trong mục Ứng tuyển.")
+                key = link or f"tay-{uuid.uuid4().hex}"
+                job = _found(store, link, folder) or kept.get(key, {}).get("job") or {"tay": True, "link": link}
+                kept[key] = {"mark": "applied", "job": job, "apply": {}}
+            job, apply = kept[key]["job"], kept[key].setdefault("apply", {})
+            if job.get("tay"):  # tin Aura tìm được thì giữ nguyên tên, công ty và link gốc
+                job.update({name: fields[k] for k, name in (("title", "tieu_de"), ("company", "cong_ty"), ("link", "link")) if k in fields})
+                if not job.get("tieu_de"):
+                    raise FindError("Hãy ghi tên vị trí.")
+            stage = fields.get("stage") or apply.get("stage", "applied")
+            if action == "add" or stage != apply.get("stage", "applied"):
+                apply.setdefault("log", []).append([date.today().isoformat(), stage])
+            apply.update({k: fields[k] for k in ("day", "next", "note") if k in fields}, stage=stage)
+        else:
+            raise FindError("Yêu cầu không hợp lệ.")
+        store.set("job_marks", json.dumps(kept, ensure_ascii=False))
 
 
 def deals(folder=DEALS):
