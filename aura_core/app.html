@@ -114,6 +114,7 @@ form textarea:focus-visible { outline:none; }
 .price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
 #pickSites { width:min(440px, 92vw); padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #pickSites::backdrop { background:rgb(0 0 0 / .45); }
 #pickSites form { margin:0; border:0; background:none; padding:20px 22px; } #pickSites h2 { margin:0 0 4px; font-size:19px; } #pickSites p { margin:0 0 12px; color:var(--muted); font-size:13px; }
+#siteWide { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; border:1px dashed var(--line); border-radius:12px; padding:10px 14px; margin-bottom:12px; cursor:pointer; } #siteWide input { width:17px; height:17px; margin:0; accent-color:var(--accent); } #siteWide b { font-weight:500; } #siteWide small { grid-column:2; color:var(--muted); font-size:12.5px; }
 #siteList { max-height:46vh; overflow-y:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel); margin-bottom:12px; } #siteList label { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; } #siteList label + label { border-top:1px solid var(--line); } #siteList input { width:17px; height:17px; margin:0; accent-color:var(--accent); }
 #siteList span { margin-left:auto; font-size:12px; border-radius:12px; padding:2px 10px; background:var(--hover); color:var(--muted); } #siteList .yes { background:var(--good); color:var(--goodline); } #siteList .no { background:light-dark(#fbe9c6, #4a3a17); color:light-dark(#6b4a00, #f0cf85); } #pickSites .acts span { flex:1; } #siteGo:disabled { opacity:.5; }
 #attach { border:0; background:none; color:var(--muted); padding:5px 7px; display:flex; } #attach:hover { background:var(--hover); color:var(--text); }
@@ -165,7 +166,7 @@ form textarea:focus-visible { outline:none; }
 <div id="today" hidden></div>
 <div id="ideas" hidden></div>
 <dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
-<dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
+<dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><label id="siteWide"><input type="checkbox" value="tim-rong"><b>Tìm rộng trên mạng</b><small>Tìm thêm ở trang của công ty, trường học và trang việc làm khác. Tốn hạn mức hơn, tin đều chưa xác minh.</small></label><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
@@ -645,7 +646,7 @@ function salary(j) {
 function jobCard(j) {
   const ring = el("div", "ring", String(j.diem ?? "?")), score = j.diem || 0; ring.style.setProperty("--used", score + "%"); ring.title = "Điểm phù hợp với tiêu chí của bạn";
   const tags = el("div", "tags", ...(j.ky_nang || []).slice(0, 8).map(k => tint(el("span", "c", k), k)));
-  if (j.xac_minh === false) tags.prepend(el("span", "warn", "Chưa xác minh còn tuyển"));
+  if (j.xac_minh === false) tags.prepend(el("span", "warn", j.rong ? "Tìm rộng, chưa xác minh" : "Chưa xác minh còn tuyển"));
   if (j.tu_xa) tags.append(node("span", "Từ xa"));
   if (j.kinh_nghiem_min != null) tags.append(node("span", j.kinh_nghiem_min ? "Từ " + j.kinh_nghiem_min + " năm kinh nghiệm" : "Không cần kinh nghiệm"));
   const mark = m => change("/api/job", { text: j.link, mark: j.dau === m ? "" : m });
@@ -743,9 +744,9 @@ $("sheetRun").addEventListener("click", async () => {
 });
 const siteBoxes = () => [...$("siteList").querySelectorAll("input")];
 function siteCount() {
-  const boxes = siteBoxes(), n = boxes.filter(b => b.checked).length;
-  $("siteGo").disabled = !n; $("siteAll").textContent = n === boxes.length ? "Bỏ tích hết" : "Tích hết";
-  $("siteNote").textContent = !n ? "Hãy tích ít nhất một trang." : "Đang chọn " + n + " trang. Mỗi lần tìm tính vào hạn mức gói Pro và thường mất vài phút." + (n > 5 ? " Chọn 3 đến 5 trang thì mỗi trang được xem kỹ hơn." : "");
+  const boxes = siteBoxes(), n = boxes.filter(b => b.checked).length, wide = $("siteWide").firstChild.checked;
+  $("siteGo").disabled = !n && !wide; $("siteAll").textContent = n === boxes.length ? "Bỏ tích hết" : "Tích hết";
+  $("siteNote").textContent = !n && !wide ? "Hãy tích ít nhất một trang." : "Đang chọn " + [n ? n + " trang" : "", wide ? "tìm rộng" : ""].filter(Boolean).join(" và ") + ". Mỗi lần tìm tính vào hạn mức gói Pro và thường mất vài phút." + (n > 5 ? " Chọn 3 đến 5 trang thì mỗi trang được xem kỹ hơn." : "");
 }
 function openSites() {
   $("siteList").replaceChildren(...finds.jobs.sites.map(s => {
@@ -754,12 +755,13 @@ function openSites() {
     const mark = el("span", state[1], state[0]); if (s.date) mark.title = "Theo lần tìm ngày " + dayText(s.date);
     return node("label", box, s.name, mark);
   }));
-  siteCount(); $("pickSites").showModal();
+  $("siteWide").firstChild.checked = !!finds.jobs.wide; siteCount(); $("pickSites").showModal();
 }
+$("siteWide").firstChild.addEventListener("change", siteCount);
 $("siteAll").addEventListener("click", () => { const boxes = siteBoxes(), on = !boxes.every(b => b.checked); for (const b of boxes) b.checked = on; siteCount(); });
 $("siteGo").addEventListener("click", async () => {
   $("siteGo").disabled = true;
-  const ok = await change("/api/sites", { sites: siteBoxes().filter(b => b.checked).map(b => b.value) });
+  const ok = await change("/api/sites", { sites: [...siteBoxes(), $("siteWide").firstChild].filter(b => b.checked).map(b => b.value) });
   $("pickSites").close(); if (ok && sheet) runTask();
 });
 $("pickSites").addEventListener("click", e => { if (e.target === $("pickSites")) $("pickSites").close(); });

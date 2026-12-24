@@ -118,7 +118,7 @@ class T(unittest.TestCase):
             self.tim(ra, "2026-12-23", tin(xac_minh=False), b, bi_chan=["www.topcv.vn", "https://topcv.vn/", "lạ.vn"])
             tt = tv.doc_json(Path(ra, "tinh-trang.json"), None)
             self.assertEqual({d: v["doc_duoc"] for d, v in tt.items()}, {"topcv.vn": False, "itviec.com": True})
-            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
+            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), (HS["trang_web"], False))
             Path(ra, "chon-trang.json").write_text('["itviec.com", "evil.com"]')
             with mock.patch.object(tv, "goi_claude", return_value={"tin": [], "bi_chan": []}) as goi:
                 tv.main(["tim", "--thong-bao", "--ho-so", str(Path(ra, "hs.json")), "--ra", ra, "--ngay", "2026-12-24"])
@@ -127,8 +127,30 @@ class T(unittest.TestCase):
             self.assertEqual(len(kq["tin"]), 2)  # bỏ tích một trang không làm mất tin cũ của trang đó
             self.assertEqual(tv.doc_json(Path(ra, "tinh-trang.json"), None), tt)
             Path(ra, "chon-trang.json").write_text("hỏng")
-            self.assertEqual(tv.trang_da_chon(dict(HS, trang_tich_san=["itviec.com"]), Path(ra)), ["itviec.com"])
-            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), HS["trang_web"])
+            self.assertEqual(tv.trang_da_chon(dict(HS, trang_tich_san=["itviec.com"]), Path(ra)), (["itviec.com"], False))
+            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), (HS["trang_web"], False))
+
+    def test_tim_rong(self):
+        r = tin(link="https://tuyendung.congty.vn/job?id=12&utm_source=x#a", tieu_de="Java Backend Developer", xac_minh=True)
+        self.assertEqual(self.bo(r), ["link không thuộc trang đã chọn"])
+        for xau in ("http://a.vn/1", "https://1.2.3.4/x", "https://a.vn:99/x", "https://u@a.vn/x", "javascript:alert(1)", "https://a", ""):
+            self.assertEqual(tv.link_rong(xau), "", xau)
+        with tempfile.TemporaryDirectory() as ra:
+            Path(ra, "chon-trang.json").write_text('["itviec.com", "tim-rong"]')
+            kq, bao = self.tim(ra, "2026-12-23", r, tin(xac_minh=True), tin(link="https://b.vn/2", cong_ty="B", con_mo=False))
+            (t,) = kq["tin"]  # topcv.vn không được tích, b.vn đã đóng
+            self.assertEqual((t["link"], t["xac_minh"], t["con_mo"], t["rong"]),
+                             ("https://tuyendung.congty.vn/job?id=12", False, None, True))
+            self.assertIn("Chưa xác minh", bao)
+            Path(ra, "chon-trang.json").write_text('["itviec.com"]')
+            self.assertEqual(len(self.tim(ra, "2026-12-24")[0]["tin"]), 1)
+            Path(ra, "chon-trang.json").write_text('["tim-rong"]')
+            self.assertEqual(tv.trang_da_chon(HS, Path(ra)), ([], True))
+        nhac = tv.cau_lenh(dict(HS, tim_rong=True), NGAY)
+        self.assertIn("topcv.vn, itviec.com", nhac)
+        self.assertIn("tìm rộng", nhac)
+        self.assertNotIn("tìm rộng", tv.cau_lenh(HS, NGAY))
+        self.assertIn("Không mở trang nào", tv.cau_lenh(dict(HS, trang_web=[], tim_rong=True), NGAY))
 
     def test_so_do_trang(self):
         hs = dict(HS, vi_tri=["Data Analyst Intern", "Junior Data Analyst"], vi_tri_gan=["Business Analyst"],

@@ -18,12 +18,13 @@ import unicodedata
 import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 GOC = Path(__file__).resolve().parent.parent
 # Đã xem điều khoản ngày 24/12/2026. Không thêm CareerViet, JobOKO, JobsGO, HRCV, Indeed, LinkedIn:
 # điều khoản hoặc robots.txt của các trang này cấm công cụ tự động.
 TRANG_HO_TRO = {"itviec.com", "topcv.vn", "vietnamworks.com", "joywork.vn"}
+TIM_RONG = "tim-rong"  # ô "Tìm rộng trên mạng" trong app
 # Sơ đồ trang (sitemap) mà trang công khai cho công cụ tìm kiếm; địa chỉ tin có sẵn chức danh.
 SO_DO = {"joywork.vn": "https://joywork.vn/sitemaps/jobs.xml"}
 
@@ -97,6 +98,19 @@ def link_gon(link):
     return f"https://{u.hostname.lower()}{u.path.rstrip('/')}"
 
 
+def link_rong(link):
+    """Link ở trang ngoài danh sách: chỉ nhận https với tên miền thường. Giữ tham số vì nhiều trang để mã tin ở đó."""
+    try:
+        u = urlsplit(str(link))
+        host = (u.hostname or "").lower()
+        if u.scheme != "https" or u.port or u.username or not re.fullmatch(r"([a-z0-9-]+\.)+[a-z][a-z0-9-]+", host):
+            return ""
+    except ValueError:
+        return ""
+    q = urlencode([(k, v) for k, v in parse_qsl(u.query) if not re.match(r"utm_|fbclid|gclid", k)])
+    return f"https://{host}{u.path.rstrip('/')}" + (f"?{q}" if q else "")
+
+
 def doc_ngay(s):
     try:
         return date.fromisoformat(str(s)[:10])
@@ -124,9 +138,13 @@ def doc_json(tep, mac_dinh):
 
 
 def trang_da_chon(hs, ra):
-    """Trang người dùng tích trong app. hs["trang_web"] vẫn là toàn bộ trang được phép, để tin cũ không bị mất."""
+    """(các trang người dùng tích trong app, có tìm rộng không).
+
+    hs["trang_web"] vẫn là toàn bộ trang được phép, để tin cũ không bị mất.
+    """
     chon = doc_json(ra / "chon-trang.json", [])
-    return [d for d in hs["trang_web"] if d in chon] or hs.get("trang_tich_san") or hs["trang_web"]
+    trang, rong = [d for d in hs["trang_web"] if d in chon], TIM_RONG in chon
+    return trang if trang or rong else hs.get("trang_tich_san") or hs["trang_web"], rong
 
 
 def ghi_tinh_trang(ra, trang, tho, hom_nay):
@@ -184,11 +202,16 @@ def cau_lenh(hs, hom_nay, da_biet=()):
     n = int(hs.get("so_tin_toi_da", 15))
     san = ("\n- Các tin sau có chức danh hợp tiêu chí, hãy mở từng tin này trước rồi mới tìm thêm:\n"
            + "\n".join(f"  {x}" for x in da_biet)) if da_biet else ""
+    trang = (f'Dùng WebSearch, giới hạn ở các trang: {", ".join(hs["trang_web"])}. Ưu tiên trang danh sách việc làm và tin mới.'
+             if hs["trang_web"] else "Không mở trang nào, chỉ dùng WebSearch.")
+    if hs.get("tim_rong"):
+        trang += """
+- Ngoài ra, tìm rộng trên mạng: thêm tối đa 6 lượt WebSearch không giới hạn trang, ưu tiên tin đăng gần đây ở trang tuyển dụng của chính công ty, trường đại học và trang việc làm khác. Không mở các trang này, chỉ dùng những gì kết quả tìm kiếm cho thấy, và xac_minh luôn là false. Chỉ lấy link của một tin cụ thể. Bỏ tin đòi đóng phí hay đặt cọc, và tin không nêu tên công ty."""
     return f"""Hôm nay là {hom_nay.isoformat()}. Hãy tìm tối đa {n} tin tuyển dụng đang mở ở Việt Nam theo tiêu chí:
 {json.dumps(can, ensure_ascii=False)}
 
 Cách làm:
-- Dùng WebSearch, giới hạn ở các trang: {", ".join(hs["trang_web"])}. Ưu tiên trang danh sách việc làm và tin mới.{san}
+- {trang}{san}
 - Mở trang danh sách, chọn tin hợp tiêu chí, rồi mở từng tin gốc để kiểm tra. Mở tối đa {n + 8} trang tổng cộng, và không quá 10 trang ở cùng một tên miền.
 - Trang nào từ chối truy cập (ví dụ lỗi 403) ngay lần đầu thì ghi tên miền vào bi_chan, không mở trang đó nữa, và chỉ dùng những gì WebSearch cho thấy về tin ở trang đó. Khi ấy dùng thêm vài lượt WebSearch với tên vị trí và địa điểm khác nhau.
 - Trang danh sách chỉ hiện "Loading..." hay "Đang tải" (VietnamWorks thường vậy) thì đừng mở thêm trang danh sách nào ở đó: dùng WebSearch để tìm link từng tin rồi mở từng tin.
@@ -369,10 +392,14 @@ def xu_ly(tho, hs, hom_nay):
     toi_da = int(hs.get("tuoi_tin_toi_da_ngay", 30))
     for t in tho:
         ten = f"{t.get('tieu_de')} - {t.get('cong_ty')}"
-        if ten_mien(t.get("link", "")) not in hs["trang_web"]:
+        if ten_mien(t.get("link", "")) in hs["trang_web"]:
+            t = dict(t, link=link_gon(t["link"]))
+        elif (hs.get("tim_rong") or t.get("rong")) and link_rong(t.get("link", "")):
+            # Aura không mở các trang này nên không bao giờ coi là đã xác minh.
+            t = dict(t, link=link_rong(t["link"]), rong=True, xac_minh=False, con_mo=False if t.get("con_mo") is False else None)
+        else:
             bo.append((ten, "link không thuộc trang đã chọn"))
             continue
-        t = dict(t, link=link_gon(t["link"]))
         khoa = (chuan(t["tieu_de"]), chuan(t["cong_ty"]), chuan(t["dia_diem"]))
         han, tuoi = doc_ngay(t.get("han_nop")), tuoi_tin(t, hom_nay)
         loai = next((k for k in hs.get("tu_khoa_loai", []) if co_cum(k, t["tieu_de"])), None)
@@ -501,8 +528,10 @@ def main(argv=None):
     try:
         hs = doc_ho_so(a.ho_so)
         if a.lenh == "tim":
-            trang = trang_da_chon(hs, ra)
+            trang, hs["tim_rong"] = trang_da_chon(hs, ra)
             tho = goi_claude(dict(hs, trang_web=trang), hom_nay, a.model)
+            # Tìm rộng có thể thấy cả trang người dùng đã bỏ tích.
+            tho["tin"] = [t for t in tho["tin"] if ten_mien(t.get("link", "")) not in set(hs["trang_web"]) - set(trang)]
             tho["bi_chan"] = sorted({ten_mien("https://" + str(d).split("//")[-1]) for d in tho.get("bi_chan") or []} - {""})
             ghi_tinh_trang(ra, trang, tho, hom_nay)
             dau = datetime.now().strftime("%Y%m%d-%H%M%S")

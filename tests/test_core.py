@@ -570,6 +570,10 @@ class FindsTests(Base):
         self.assertEqual(seen(), [("a.vn", True, True), ("b.vn", False, None), ("c.vn", False, False)])
         finds.choose_sites(["c.vn", "a.vn"], self.folder)
         self.assertEqual([on for _n, on, _r in seen()], [True, False, True])
+        self.assertFalse(finds.wide_search(self.folder))
+        finds.choose_sites(["tim-rong"], self.folder)
+        self.assertEqual([on for _n, on, _r in seen()], [False, False, False])
+        self.assertTrue(finds.jobs(self.store, self.folder)["wide"])
         for bad in ([], ["evil.com"], "a.vn", None, [["a.vn"]]):
             with self.assertRaises(finds.FindError):
                 finds.choose_sites(bad, self.folder)
