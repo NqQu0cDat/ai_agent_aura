@@ -63,23 +63,25 @@ class App:
 
     # Gửi tin
     def send_telegram(self, text):
+        """Trả về False khi mất kết nối và nên gửi lại sau; lỗi gửi lại cũng vô ích thì chỉ ghi nhật ký."""
         if not self.telegram:
-            return
+            return True
         for attempt in range(3):
             try:
-                return self.telegram.send(text)
+                self.telegram.send(text)
+                return True
             except TelegramError as e:
                 log.warning("%s", e)
                 if e.code and e.code != 429 and e.code < 500:
-                    return
+                    return True
                 self.stop.wait(min(e.retry_after or 5 * (attempt + 1), 60))
+        return False
 
     def announce(self, title, text, channels):
         self.store.add_message("notice", "task", f"{title}\n{text}")
         if "mac" in channels:
             notify_mac(title, text)
-        if "telegram" in channels:
-            self.send_telegram(f"{title}\n{text}")
+        return self.send_telegram(f"{title}\n{text}") if "telegram" in channels else True
 
     def reply(self, source, text, conversation=None, model=None):
         self.store.add_message("assistant", source, text, conversation, model)
@@ -409,8 +411,11 @@ class App:
 
     def remind(self, now=None):
         """Nhắc lịch hẹn ở mục Ứng tuyển. Không gọi Claude, và vẫn nhắc khi lịch tác vụ đang tạm dừng."""
-        for text in finds.due_reminders(self.store, now):
-            self.announce("Nhắc lịch hẹn", text, ["mac", "telegram"])
+        title = "Nhắc lịch hẹn"
+        for key, text, again in finds.due_reminders(self.store, now):
+            sent = self.send_telegram(f"{title}\n{text}") if again else self.announce(title, text, ["mac", "telegram"])
+            if not sent:
+                finds.retry_reminder(self.store, key)  # mất mạng: gửi lại qua Telegram cho tới giờ hẹn
 
     def scheduler(self):
         while not self.stop.is_set():

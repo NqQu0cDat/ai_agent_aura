@@ -165,25 +165,38 @@ def _lead(when, now):
 
 
 def due_reminders(store, now=None):
-    """Lời nhắc cần gửi lúc này. Mỗi mốc chỉ trả về một lần, kể cả khi Aura khởi động lại."""
-    now, texts = now or datetime.now(), []
+    """Lời nhắc cần gửi lúc này: (mã tin, lời nhắc, có phải gửi lại qua Telegram không).
+
+    Mỗi mốc chỉ trả về một lần, kể cả khi Aura khởi động lại, trừ khi retry_reminder báo là chưa gửi được.
+    """
+    now, due = now or datetime.now(), []
     with store.lock:
         kept = marks(store)
-        for item in kept.values():
+        for key, item in kept.items():
             apply = item.get("apply") or {}
             if item["mark"] != "applied" or apply.get("stage") == "closed":
                 continue
             lead = _lead(apply.get("next"), now)
-            if lead is None or lead >= (apply.get("reminded") or 999):
+            new = lead is not None and lead < (apply.get("reminded") or 999)
+            if lead is None or not (new or apply.get("retry")):
                 continue
+            apply.pop("retry", None)
             apply["reminded"] = lead
             when, job = datetime.fromisoformat(apply["next"]), item["job"]
             day = "hôm nay" if when.date() == now.date() else "ngày mai"
             name = ", ".join(x for x in (job.get("tieu_de"), job.get("cong_ty")) if x)
-            texts.append(f"{STAGES[apply.get('stage', 'applied')]} lúc {when:%H:%M} {day} ({when:%d/%m}): {name}")
-        if texts:
+            due.append((key, f"{STAGES[apply.get('stage', 'applied')]} lúc {when:%H:%M} {day} ({when:%d/%m}): {name}", not new))
+        if due:
             store.set("job_marks", json.dumps(kept, ensure_ascii=False))
-    return texts
+    return due
+
+
+def retry_reminder(store, key):
+    with store.lock:
+        kept = marks(store)
+        if kept.get(key, {}).get("apply"):
+            kept[key]["apply"]["retry"] = True
+            store.set("job_marks", json.dumps(kept, ensure_ascii=False))
 
 
 def change_application(store, body, folder=JOBS):
@@ -222,6 +235,7 @@ def change_application(store, body, folder=JOBS):
                 apply.setdefault("log", []).append([date.today().isoformat(), stage])
             if fields.get("next", "") != apply.get("next", "") and "next" in fields:
                 # Mốc đã qua lúc đặt hẹn thì coi như nhắc rồi: vừa nhập xong không cần báo lại ngay.
+                apply.pop("retry", None)
                 apply["reminded"] = _lead(fields["next"], datetime.now())
             apply.update({k: fields[k] for k in ("day", "next", "note") if k in fields}, stage=stage)
         else:

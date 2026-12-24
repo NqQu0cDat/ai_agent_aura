@@ -604,7 +604,7 @@ class FindsTests(Base):
 
     def test_reminders(self):
         def at(text):
-            return finds.due_reminders(self.store, datetime.fromisoformat(text))
+            return [text for _key, text, _again in finds.due_reminders(self.store, datetime.fromisoformat(text))]
         self.apply(action="add", title="BA", company="Cty A", stage="interview", next="2999-01-05T09:30", note="riêng tư")
         self.assertEqual(at("2999-01-04T09:29"), [])
         self.assertEqual(at("2999-01-04T09:30"), ["Phỏng vấn lúc 09:30 ngày mai (05/01): BA, Cty A"])
@@ -633,6 +633,20 @@ class FindsTests(Base):
             app.remind(datetime(2999, 1, 5, 9, 1))
         self.assertEqual(app.telegram.sent, ["Nhắc lịch hẹn\nLịch hẹn lúc 09:30 hôm nay (05/01): BA"])
         self.assertEqual(mac.call_count, 1)
+
+    def test_reminder_resent_after_network_loss(self):
+        self.apply(action="add", title="BA", next="2999-01-05T09:30")
+        app = app_module.App(self.store, dict(CONFIG), telegram=FakeTelegram(), runner=self.runner)
+        app.stop.set()  # không chờ giữa các lần thử
+        with mock.patch.object(app_module, "notify_mac") as mac:
+            with mock.patch.object(app.telegram, "call", side_effect=TelegramError("mất mạng")):
+                app.remind(datetime(2999, 1, 4, 23, 50))
+                app.remind(datetime(2999, 1, 4, 23, 51))
+            self.assertEqual(app.telegram.sent, [])
+            app.remind(datetime(2999, 1, 5, 0, 5))
+            app.remind(datetime(2999, 1, 5, 0, 6))
+        self.assertEqual(app.telegram.sent, ["Nhắc lịch hẹn\nLịch hẹn lúc 09:30 hôm nay (05/01): BA"])
+        self.assertEqual((mac.call_count, len(self.store.messages_after(0))), (1, 1))
 
     def test_applied_mark_from_older_version(self):
         self.store.set("job_marks", json.dumps({self.LINK: {"mark": "applied", "job": {"tieu_de": "Cũ", "link": self.LINK}}}))
