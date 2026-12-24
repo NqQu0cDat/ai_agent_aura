@@ -11,6 +11,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
+from . import finds
 from . import images as image_files
 from . import tasks as task_module
 from .claude import (MODELS, Cancelled, ClaudeError, ClaudeRunner, SessionMissing, Turn, clean_env, find_claude, find_model,
@@ -406,12 +407,18 @@ class App:
             if slot and self.start_task(task):
                 self.store.set(key, slot.isoformat())
 
+    def remind(self, now=None):
+        """Nhắc lịch hẹn ở mục Ứng tuyển. Không gọi Claude, và vẫn nhắc khi lịch tác vụ đang tạm dừng."""
+        for text in finds.due_reminders(self.store, now):
+            self.announce("Nhắc lịch hẹn", text, ["mac", "telegram"])
+
     def scheduler(self):
         while not self.stop.is_set():
-            try:
-                self.tick()
-            except Exception:
-                log.exception("Lỗi bộ lịch")
+            for step in (self.remind, self.tick):
+                try:
+                    step()
+                except Exception:
+                    log.exception("Lỗi bộ lịch")
             self.stop.wait(20)
 
     # Telegram

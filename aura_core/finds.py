@@ -12,7 +12,7 @@ import sys
 import time
 import uuid
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
 
 from .paths import ROOT
@@ -23,7 +23,8 @@ JOBS = SKILLS / "tim-viec"
 DEALS = SKILLS / "san-sale"
 WIDE = "tim-rong"  # ô "Tìm rộng trên mạng", cùng tên với tim_viec.py
 MARKS = ("saved", "applied", "hidden", "")
-STAGES = ("applied", "test", "interview", "offer", "closed")
+STAGES = {"applied": "Lịch hẹn", "test": "Bài kiểm tra", "interview": "Phỏng vấn", "offer": "Trao đổi offer", "closed": ""}
+REMIND_HOURS = (1, 24)  # nhắc trước lịch hẹn bao lâu, từ gần tới xa
 DAY = 86400
 
 
@@ -157,6 +158,34 @@ def _when(value, pattern, message):
     return value
 
 
+def _lead(when, now):
+    """Mốc nhắc gần nhất đã tới của một lịch hẹn, hoặc None nếu chưa tới mốc nào hay hẹn đã qua."""
+    left = datetime.fromisoformat(when) - now if when else timedelta(0)
+    return next((h for h in REMIND_HOURS if timedelta(0) < left <= timedelta(hours=h)), None)
+
+
+def due_reminders(store, now=None):
+    """Lời nhắc cần gửi lúc này. Mỗi mốc chỉ trả về một lần, kể cả khi Aura khởi động lại."""
+    now, texts = now or datetime.now(), []
+    with store.lock:
+        kept = marks(store)
+        for item in kept.values():
+            apply = item.get("apply") or {}
+            if item["mark"] != "applied" or apply.get("stage") == "closed":
+                continue
+            lead = _lead(apply.get("next"), now)
+            if lead is None or lead >= (apply.get("reminded") or 999):
+                continue
+            apply["reminded"] = lead
+            when, job = datetime.fromisoformat(apply["next"]), item["job"]
+            day = "hôm nay" if when.date() == now.date() else "ngày mai"
+            name = ", ".join(x for x in (job.get("tieu_de"), job.get("cong_ty")) if x)
+            texts.append(f"{STAGES[apply.get('stage', 'applied')]} lúc {when:%H:%M} {day} ({when:%d/%m}): {name}")
+        if texts:
+            store.set("job_marks", json.dumps(kept, ensure_ascii=False))
+    return texts
+
+
 def change_application(store, body, folder=JOBS):
     """Thêm, sửa hay bỏ một tin đã nộp. Khi sửa, trường nào không gửi lên thì giữ nguyên."""
     fields = {k: body[k].strip() for k in ("title", "company", "link", "stage", "day", "next", "note") if isinstance(body.get(k), str)}
@@ -191,6 +220,9 @@ def change_application(store, body, folder=JOBS):
             stage = fields.get("stage") or apply.get("stage", "applied")
             if action == "add" or stage != apply.get("stage", "applied"):
                 apply.setdefault("log", []).append([date.today().isoformat(), stage])
+            if fields.get("next", "") != apply.get("next", "") and "next" in fields:
+                # Mốc đã qua lúc đặt hẹn thì coi như nhắc rồi: vừa nhập xong không cần báo lại ngay.
+                apply["reminded"] = _lead(fields["next"], datetime.now())
             apply.update({k: fields[k] for k in ("day", "next", "note") if k in fields}, stage=stage)
         else:
             raise FindError("Yêu cầu không hợp lệ.")

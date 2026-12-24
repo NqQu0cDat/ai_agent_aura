@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -601,6 +601,38 @@ class FindsTests(Base):
             with self.assertRaises(finds.FindError):
                 self.apply(**bad)
         self.assertEqual(finds.applications(self.store), before)
+
+    def test_reminders(self):
+        def at(text):
+            return finds.due_reminders(self.store, datetime.fromisoformat(text))
+        self.apply(action="add", title="BA", company="Cty A", stage="interview", next="2999-01-05T09:30", note="riêng tư")
+        self.assertEqual(at("2999-01-04T09:29"), [])
+        self.assertEqual(at("2999-01-04T09:30"), ["Phỏng vấn lúc 09:30 ngày mai (05/01): BA, Cty A"])
+        self.assertEqual(at("2999-01-04T20:00"), [])
+        self.assertEqual(at("2999-01-05T08:45"), ["Phỏng vấn lúc 09:30 hôm nay (05/01): BA, Cty A"])
+        self.assertEqual(at("2999-01-05T08:46") + at("2999-01-05T09:30"), [])
+        # Dời lịch thì nhắc lại; máy ngủ qua cả hai mốc thì chỉ nhắc một lần; hẹn đã qua hay tin đã kết thúc thì thôi.
+        key = finds.applications(self.store)["items"][0]["id"]
+        self.apply(action="save", id=key, next="2999-02-05T09:30")
+        self.assertEqual(len(at("2999-02-05T09:00")), 1)
+        self.assertEqual(at("2999-02-05T09:01"), [])
+        self.apply(action="save", id=key, next="2999-03-05T09:30", stage="closed")
+        self.assertEqual(at("2999-03-05T09:00"), [])
+        # Vừa đặt một lịch hẹn sát giờ thì không báo ngay, chỉ báo ở mốc còn lại.
+        soon = (datetime.now() + timedelta(hours=5)).replace(second=0, microsecond=0)
+        self.apply(action="save", id=key, next=soon.isoformat()[:16], stage="test")
+        self.assertEqual(finds.due_reminders(self.store), [])
+        self.assertEqual(len(finds.due_reminders(self.store, soon - timedelta(minutes=50))), 1)
+
+    def test_reminder_is_announced(self):
+        self.apply(action="add", title="BA", next="2999-01-05T09:30")
+        app = app_module.App(self.store, dict(CONFIG), telegram=FakeTelegram(), runner=self.runner)
+        self.store.set("schedule_paused", "1")
+        with mock.patch.object(app_module, "notify_mac") as mac:
+            app.remind(datetime(2999, 1, 5, 9))
+            app.remind(datetime(2999, 1, 5, 9, 1))
+        self.assertEqual(app.telegram.sent, ["Nhắc lịch hẹn\nLịch hẹn lúc 09:30 hôm nay (05/01): BA"])
+        self.assertEqual(mac.call_count, 1)
 
     def test_applied_mark_from_older_version(self):
         self.store.set("job_marks", json.dumps({self.LINK: {"mark": "applied", "job": {"tieu_de": "Cũ", "link": self.LINK}}}))
