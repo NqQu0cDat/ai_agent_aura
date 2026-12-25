@@ -67,5 +67,7 @@ if mode == "limit":
 if mode == "limittext":
     out(type="result", subtype="success", is_error=True, result="You've hit your session limit · resets 3pm")
     sys.exit(1)
-extra = {"structured_output": {"a": 1}} if "--json-schema" in sys.argv else {}
+structured = json.loads((here / "structured.json").read_text("utf-8")) if (here / "structured.json").exists() else {"a": 1}
+extra = {"structured_output": structured} if "--json-schema" in sys.argv else {}
+(here / "prompt.txt").write_text(prompt, "utf-8")
 out(type="result", subtype="success", is_error=False, session_id="s1", result="trả lời: " + prompt, **extra)

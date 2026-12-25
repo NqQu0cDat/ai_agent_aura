@@ -114,8 +114,13 @@ form textarea:focus-visible { outline:none; }
 .price { text-align:right; font-size:21px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; } .price small { display:block; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); } .spark { display:block; width:100%; height:38px; margin-top:10px; fill:none; stroke:var(--accent); stroke-width:1.8; } .spark .goal { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 4; }
 #pickSites { width:min(440px, 92vw); padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #pickSites::backdrop { background:rgb(0 0 0 / .45); }
 #pickSites form { margin:0; border:0; background:none; padding:20px 22px; } #pickSites h2 { margin:0 0 4px; font-size:19px; } #pickSites p { margin:0 0 12px; color:var(--muted); font-size:13px; }
-#editApp { width:min(480px, 92vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } #editApp::backdrop { background:rgb(0 0 0 / .45); } #editApp form { margin:0; border:0; background:none; padding:20px 22px; } #editApp h2 { margin:0 0 12px; font-size:19px; } #editNote { margin:0 0 10px; color:var(--warn); font-size:13px; } #editNote:empty { display:none; }
-#editApp label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; } #editApp input, #editApp select, #editApp textarea { display:block; width:100%; box-sizing:border-box; min-height:36px; margin-top:4px; font:inherit; font-size:14px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 9px; } #editApp input:disabled { background:var(--hover); } #editApp small { display:block; margin-top:4px; font-size:12px; } #editApp .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #editApp .acts span { flex:1; } #editDrop { color:var(--warn); }
+.ask { width:min(480px, 92vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--text); box-shadow:0 24px 80px rgb(0 0 0 / .4); } .ask::backdrop { background:rgb(0 0 0 / .45); } .ask form { margin:0; border:0; background:none; padding:20px 22px; } .ask h2 { margin:0 0 12px; font-size:19px; } .ask p { margin:0 0 12px; color:var(--muted); font-size:13px; } .ask .err { margin:0 0 10px; color:var(--warn); font-size:13px; } .ask .err:empty { display:none; }
+.ask label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; } .ask input, .ask select, .ask textarea { display:block; width:100%; box-sizing:border-box; min-height:36px; margin-top:4px; font:inherit; font-size:14px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 9px; } .ask input:disabled { background:var(--hover); } .ask small { display:block; margin-top:4px; font-size:12px; } .ask .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .ask { overflow-y:auto; } .ask textarea { resize:vertical; } .ask .acts span { flex:1; } .ask .drop { color:var(--warn); }
+#newCv { width:min(620px, 92vw); }
+#sheetBody.cv { grid-template-columns:minmax(340px, 400px) 1fr; } #sheetBody.wide { grid-template-columns:1fr; } #sheetBody.wide #aside { display:none; } #sheetBody.wide #cards { padding-right:24px; }
+.box { flex:none; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; font-size:14px; } .box h3 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; } .box p { margin:0; color:var(--muted); font-size:13px; } .box textarea { font-size:14px; line-height:1.5; background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:7px 9px; resize:vertical; } .box > label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; } .box > label > * { margin-top:4px !important; color:var(--text); } .box ul { margin:0; padding-left:18px; } .box ul + h3, .box p + h3, .box .tags + h3 { margin-top:12px; } .box .tags { margin-top:0; }
+.pick { border-top:1px solid var(--line); padding:9px 0; } .pick:first-of-type { border-top:0; } .pick > label { display:flex; gap:9px; align-items:flex-start; cursor:pointer; } .pick > label b { flex:1; font-weight:600; line-height:1.35; } .pick input { flex:none; margin-top:2px !important; } .pick small { color:var(--muted); font-size:12.5px; } .pick .why { margin:3px 0 0 25px; } .pick details { margin:4px 0 0 25px; font-size:13px; color:var(--muted); } .pick summary { cursor:pointer; } .pick details label { display:flex; gap:8px; margin-top:6px; color:var(--text); line-height:1.4; cursor:pointer; } .pick .up { border:0; background:none; color:var(--muted); padding:0 6px; } .pick .up:hover { background:var(--hover); }
+#paper { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:#fff; } #paper iframe { position:absolute; top:0; left:0; width:794px; border:0; transform-origin:0 0; background:#fff; } #fit { margin:0 0 8px !important; } #fit.hot { color:var(--warn) !important; } #aside .bar { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
 #sheet .acts select { width:auto; margin:0; border-radius:16px; padding:4px 10px; font-size:13px; background:var(--bg); } .card .memo { margin-top:10px; font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; border-left:3px solid var(--line); padding-left:10px; } .stage { flex:none; font-size:13px; font-weight:600; border-radius:14px; padding:4px 12px; background:var(--hover); } .stage.test, .stage.interview { background:var(--mine); } .stage.offer { background:var(--good); color:var(--goodline); } .stage.closed { color:var(--muted); }
 #siteWide { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; border:1px dashed var(--line); border-radius:12px; padding:10px 14px; margin-bottom:12px; cursor:pointer; } #siteWide input { width:17px; height:17px; margin:0; accent-color:var(--accent); } #siteWide b { font-weight:500; } #siteWide small { grid-column:2; color:var(--muted); font-size:12.5px; }
 #siteList { max-height:46vh; overflow-y:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel); margin-bottom:12px; } #siteList label { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; } #siteList label + label { border-top:1px solid var(--line); } #siteList input { width:17px; height:17px; margin:0; accent-color:var(--accent); }
@@ -136,11 +141,12 @@ form textarea:focus-visible { outline:none; }
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sent" viewBox="0 0 18 18"><rect x="3.5" y="3.5" width="11" height="12" rx="1.8"/><path d="M6.8 3.5V2.6h4.4v.9M6.3 10l1.9 1.9 3.6-3.9"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol><symbol id="i-photo" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="m3 13 3.5-3 2.5 2 3-3.5 3.5 3.5"/></symbol></svg>
+<svg hidden><symbol id="i-new" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol><symbol id="i-find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="4.7"/><path d="m11.5 11.5 3.5 3.5"/></symbol><symbol id="i-bell" viewBox="0 0 18 18"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1 1h-11zM7.5 15.5h3"/></symbol><symbol id="i-task" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.5V9l2.4 1.6"/></symbol><symbol id="i-theme" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.2"/><path fill="currentColor" d="M9 2.8a6.2 6.2 0 0 1 0 12.4z"/></symbol><symbol id="i-more" viewBox="0 0 18 18"><path stroke-width="2.4" d="M4 9h.01M9 9h.01M14 9h.01"/></symbol><symbol id="i-side" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></symbol><symbol id="i-chat" viewBox="0 0 18 18"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3A1.5 1.5 0 0 1 3 10.5z"/></symbol><symbol id="i-job" viewBox="0 0 18 18"><rect x="2.5" y="5.5" width="13" height="9.5" rx="1.8"/><path d="M6.5 5.5V4A1.2 1.2 0 0 1 7.7 2.8h2.6A1.2 1.2 0 0 1 11.5 4v1.5M2.5 9.5h13"/></symbol><symbol id="i-sent" viewBox="0 0 18 18"><rect x="3.5" y="3.5" width="11" height="12" rx="1.8"/><path d="M6.8 3.5V2.6h4.4v.9M6.3 10l1.9 1.9 3.6-3.9"/></symbol><symbol id="i-cv" viewBox="0 0 18 18"><path d="M5 2.5h5.5L14 6v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM10.5 2.5V6H14M6.5 9h5M6.5 12h3.5"/></symbol><symbol id="i-sale" viewBox="0 0 18 18"><path d="M9.5 2.8H15v5.5l-6.8 6.8a1 1 0 0 1-1.4 0L2.7 11a1 1 0 0 1 0-1.4zM12.2 5.8h.01"/></symbol><symbol id="i-bus" viewBox="0 0 18 18"><rect x="3.5" y="3" width="11" height="10.5" rx="2"/><path d="M3.5 9h11M5.5 13.5V15M12.5 13.5V15M6.3 11.3h.01M11.7 11.3h.01"/></symbol><symbol id="i-plane" viewBox="0 0 18 18"><path d="M9 2.5c.8 0 1.2.9 1.2 2v2.3l5.3 3.2v1.5l-5.3-1.6v3l1.6 1.2v1.2L9 14.5l-2.8.8v-1.2l1.6-1.2v-3L2.5 11.5V10l5.3-3.2V4.5c0-1.1.4-2 1.2-2z"/></symbol><symbol id="i-photo" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="m3 13 3.5-3 2.5 2 3-3.5 3.5 3.5"/></symbol></svg>
 <nav id="rail" aria-label="Các mục"><b aria-hidden="true">A</b>
 <button id="chatPage"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
 <button id="jobsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-job"/></svg>Việc làm<i></i></button>
 <button id="appsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sent"/></svg>Ứng tuyển<i></i></button>
+<button id="cvsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-cv"/></svg>CV</button>
 <button id="dealsPage" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sale"/></svg>Săn sale<i></i></button>
 <button id="tasksPage"><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg>Tác vụ</button>
 <button id="activity"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Hoạt động</button>
@@ -171,7 +177,9 @@ form textarea:focus-visible { outline:none; }
 <div id="ideas" hidden></div>
 <dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
 <dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><label id="siteWide"><input type="checkbox" value="tim-rong"><b>Tìm rộng trên mạng</b><small>Tìm thêm ở trang của công ty, trường học và trang việc làm khác. Tốn hạn mức hơn, tin đều chưa xác minh.</small></label><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
-<dialog id="editApp" aria-labelledby="editTitle"><form><h2 id="editTitle"></h2><p id="editNote" role="status"></p><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label><label>Link tin tuyển dụng<input name="link" type="url" maxlength="1000" placeholder="Không bắt buộc"></label><div class="two"><label>Trạng thái<select name="stage"></select></label><label>Ngày nộp<input name="day" type="date"></label></div><label>Lịch hẹn sắp tới<input name="next" type="datetime-local"><small>Aura nhắc trước 1 ngày và 1 giờ, qua Telegram và thông báo trên Mac.</small></label><label>Ghi chú<textarea name="note" rows="4" maxlength="4000" placeholder="Người liên hệ, bản CV đã gửi, mức lương trao đổi…"></textarea></label><div class="acts"><button type="button" id="editDrop">Bỏ khỏi danh sách</button><span></span><button type="button" id="editCancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
+<dialog id="newCv" class="ask" aria-labelledby="newCvTitle"><form><h2 id="newCvTitle">Tạo CV cho một tin</h2><p class="err" role="status"></p><div class="two"><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label></div><label>JD của tin<textarea name="jd" rows="11" maxlength="20000" placeholder="Dán phần mô tả công việc và yêu cầu ở đây"></textarea></label><p>Phân tích JD tốn một lượt hạn mức gói Pro. JD và nội dung kho được gửi cho Claude, trừ tên và cách liên hệ của bạn.</p><div class="acts"><button type="button" class="cancel">Để sau</button><span></span><button value="self">Tự chọn project</button><button value="ask" class="solid">Phân tích JD</button></div></form></dialog>
+<dialog id="editEntry" class="ask" aria-labelledby="entryTitle"><form><h2 id="entryTitle"></h2><p class="err" role="status"></p><div class="two"><label>Loại<select name="kind"><option value="project">Project</option><option value="job">Kinh nghiệm làm việc</option></select></label><label>Thời gian<input name="period" placeholder="May 2026 – Aug 2026"></label></div><label>Tên project hoặc chức danh<input name="name" required></label><label>Vai trò hoặc công ty<input name="org"></label><label>Công cụ<input name="tools" placeholder="Python, SQL, Power BI"></label><label>Link<input name="link" type="url" placeholder="Không bắt buộc"></label><label>Gạch đầu dòng, mỗi dòng một ý<textarea name="bullets" rows="7"></textarea></label><label>Việc cần bổ sung (chỉ bạn thấy)<input name="check"></label><div class="acts"><button type="button" class="drop">Xóa</button><span></span><button type="button" class="cancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
+<dialog id="editApp" class="ask" aria-labelledby="editTitle"><form><h2 id="editTitle"></h2><p id="editNote" class="err" role="status"></p><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label><label>Link tin tuyển dụng<input name="link" type="url" maxlength="1000" placeholder="Không bắt buộc"></label><div class="two"><label>Trạng thái<select name="stage"></select></label><label>Ngày nộp<input name="day" type="date"></label></div><label>Lịch hẹn sắp tới<input name="next" type="datetime-local"><small>Aura nhắc trước 1 ngày và 1 giờ, qua Telegram và thông báo trên Mac.</small></label><label>Ghi chú<textarea name="note" rows="4" maxlength="4000" placeholder="Người liên hệ, bản CV đã gửi, mức lương trao đổi…"></textarea></label><div class="acts"><button type="button" id="editDrop" class="drop">Bỏ khỏi danh sách</button><span></span><button type="button" id="editCancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
 <script>
@@ -607,10 +615,11 @@ if (innerWidth <= 700) document.body.classList.add("closed");
 const SHEETS = {
   jobs: { title: "Việc làm", task: "tim-viec", run: "Tìm việc mới", busy: "Đang tìm…", pills: [["all", "Tất cả"], ["new", "Mới"], ["saved", "Đã lưu"], ["hidden", "Đã ẩn"]] },
   apps: { title: "Ứng tuyển", run: "Thêm tin", pills: [["all", "Tất cả"], ["applied", "Đã nộp"], ["test", "Bài kiểm tra"], ["interview", "Phỏng vấn"], ["offer", "Có offer"], ["closed", "Kết thúc"]] },
+  cvs: { title: "CV", pills: [["list", "Các bản CV"], ["project", "Kho project"], ["job", "Kinh nghiệm"], ["base", "Thông tin chung"]] },
   deals: { title: "Săn sale", task: "san-sale", run: "Kiểm tra giá", busy: "Đang xem giá…", pills: [["all", "Tất cả"], ["trang", "Vé xe"], ["may_bay", "Máy bay"], ["shop", "Shopee, khác"], ["hit", "Đạt mục tiêu"]] },
 };
 const STAGES = SHEETS.apps.pills.slice(1), QUIET = 14;
-let finds = { jobs: { items: [], sites: [] }, apps: { items: [] }, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
+let finds = { jobs: { items: [], sites: [] }, apps: { items: [] }, cvs: {}, deals: { items: [] } }, findsKey = "", sheet = null, pill = "all", picked = { place: new Set(), site: new Set() }, query = "";
 let seen = new Set(); try { seen = new Set(JSON.parse(localStorage.getItem("seenJobs") || "[]")); } catch {}
 const el = (tag, cls, ...children) => { const n = node(tag, ...children); if (cls) n.className = cls; return n; };
 const icon = id => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + id); s.append(u); return s; };
@@ -626,7 +635,7 @@ async function loadFinds() {
     if (key === findsKey) return;
     findsKey = key; finds = data; badges();
     // Đang gõ trong biểu mẫu thì chỉ thay thẻ, không dựng lại cột bên.
-    if (sheet) drawSheet($("aside").contains(document.activeElement));
+    if (sheet && sheet !== "cvs") drawSheet($("aside").contains(document.activeElement));
   } catch {}
 }
 function badges() {
@@ -670,7 +679,7 @@ function jobCard(j) {
     el("div", "top", tint(el("div", "logo", (j.cong_ty || "?").replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), j.cong_ty || ""),
       node("div", node("h4", j.tieu_de || "Không có tên"), el("div", "sub", [j.cong_ty, j.dia_diem, salary(j)].filter(Boolean).join(" · ")), el("div", "sub", [j.trang, j.han_nop ? "Hạn nộp " + dayText(j.han_nop) : "Không ghi hạn nộp", j.cu ? "Từ lần tìm trước" : j.moi ? "Mới" : ""].filter(Boolean).join(" · "))), ring),
     ...(j.xac_minh === false && j.bang_chung_con_mo ? [el("div", "sub", "Dấu hiệu tìm thấy: " + j.bang_chung_con_mo)] : []),
-    tags, el("div", "acts", go, ...(j.dau === "applied" ? [act("Đã nộp, xem ở Ứng tuyển", () => openSheet("apps"), true)] : [act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act("Đánh dấu đã nộp", async () => { if (await mark("applied")) $("sheetNote").textContent = "Đã thêm vào mục Ứng tuyển, ngày nộp là hôm nay."; }), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden"))]), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
+    tags, el("div", "acts", go, ...(j.dau === "applied" ? [act("Đã nộp, xem ở Ứng tuyển", () => openSheet("apps"), true)] : [act(j.dau === "saved" ? "Đã lưu" : "Lưu", () => mark("saved"), j.dau === "saved"), act("Đánh dấu đã nộp", async () => { if (await mark("applied")) $("sheetNote").textContent = "Đã thêm vào mục Ứng tuyển, ngày nộp là hôm nay."; }), act(j.dau === "hidden" ? "Hiện lại" : "Ẩn", () => mark("hidden"))]), cvButton(j.link, j.tieu_de, j.cong_ty), act("Hỏi Aura", () => askAura("Phân tích giúp mình tin này, có hợp với mình không: " + j.tieu_de + " tại " + j.cong_ty + " " + j.link))), why));
 }
 function spark(d) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), all = d.history.map(h => h[1]).concat(d.target || []), lo = Math.min(...all), span = Math.max(...all) - lo || 1, t0 = d.history[0][0], width = d.history.at(-1)[0] - t0 || 1;
@@ -706,7 +715,7 @@ function appCard(a) {
   if (quiet(a)) tags.append(el("span", "warn", -daysTo(a.day) + " ngày chưa có phản hồi"));
   if (a.next && a.stage !== "closed") tags.append(el("span", meets(a) ? "warn" : "", "Hẹn " + meetText(a.next) + " (" + near(a.next) + ")"));
   if (a.link) { const go = link(a.link, "Xem tin gốc"); go.className = "solid"; acts.append(go); }
-  acts.append(pick, act("Sửa, ghi chú", () => editApp(a)), act("Hỏi Aura", () => askAura((a.stage === "interview" ? "Giúp mình chuẩn bị phỏng vấn vị trí " : "Mình đã nộp vị trí ") + a.title + (a.company ? " ở " + a.company : "") + (a.stage === "interview" ? "." : ". Bước tiếp theo mình nên làm gì?") + (a.link ? " " + a.link : ""))));
+  acts.append(pick, act("Sửa, ghi chú", () => editApp(a)), cvButton(a.id, a.title, a.company), act("Hỏi Aura", () => askAura((a.stage === "interview" ? "Giúp mình chuẩn bị phỏng vấn vị trí " : "Mình đã nộp vị trí ") + a.title + (a.company ? " ở " + a.company : "") + (a.stage === "interview" ? "." : ". Bước tiếp theo mình nên làm gì?") + (a.link ? " " + a.link : ""))));
   const body = el("div", "in", el("div", "top", tint(el("div", "logo", (a.company || a.title).replace(/^(công ty|tnhh|cổ phần|cp|tập đoàn|\s)+/i, "").charAt(0).toUpperCase() || "?"), a.company),
     node("div", node("h4", a.title || "Không có tên"), el("div", "sub", [a.company, a.place].filter(Boolean).join(" · ")), el("div", "sub", [a.day ? "Nộp " + dayText(a.day) + " (" + near(a.day) + ")" : "Chưa ghi ngày nộp", a.manual ? "Bạn tự thêm" : ""].filter(Boolean).join(" · "))), el("span", "stage " + a.stage, stageName(a.stage))));
   if (tags.childNodes.length) body.append(tags);
@@ -775,6 +784,8 @@ function dealsAside() {
   return [form];
 }
 function drawSheet(keepAside) {
+  $("sheetBody").className = ""; $("sheetRun").hidden = false;
+  if (sheet === "cvs") return drawCvs();
   const info = SHEETS[sheet], data = finds[sheet], rows = shown(data.items), busy = info.task && running[info.task];
   $("sheetTitle").textContent = info.title;
   $("sheetInfo").textContent = sheet === "jobs" ? rows.length + " tin" + (data.date ? " · tìm ngày " + dayText(data.date) : "") : sheet === "apps" ? rows.length + " tin đã nộp" : rows.length + " mục đang theo dõi";
@@ -788,17 +799,17 @@ function drawSheet(keepAside) {
 }
 const SHEET_PAGES = Object.keys(SHEETS).map(name => name + "Page");
 function openSheet(name) {
-  sheet = name; pill = "all"; query = ""; picked = { place: new Set(), site: new Set() }; $("sheetNote").textContent = "";
+  sheet = name; pill = SHEETS[name].pills[0][0]; query = ""; picked = { place: new Set(), site: new Set() }; $("sheetNote").textContent = "";
   for (const id of SHEET_PAGES) $(id).removeAttribute("aria-current");
-  $(name + "Page").setAttribute("aria-current", "true"); drawSheet(); $("cards").scrollTop = 0; if (!$("sheet").open) $("sheet").showModal(); loadFinds();
+  $(name + "Page").setAttribute("aria-current", "true"); if (name === "cvs") loadCvs(); drawSheet(); $("cards").scrollTop = 0; if (!$("sheet").open) $("sheet").showModal(); loadFinds();
   if (name === "jobs") { for (const j of finds.jobs.items) seen.add(j.link); try { localStorage.setItem("seenJobs", JSON.stringify([...seen].slice(-500))); } catch {} badges(); }
 }
 $("sheet").addEventListener("close", () => { sheet = null; for (const id of SHEET_PAGES) $(id).removeAttribute("aria-current"); });
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) $("sheet").close(); });
 $("shut").addEventListener("click", () => $("sheet").close());
-$("jobsPage").addEventListener("click", () => openSheet("jobs")); $("appsPage").addEventListener("click", () => openSheet("apps")); $("dealsPage").addEventListener("click", () => openSheet("deals"));
+$("jobsPage").addEventListener("click", () => openSheet("jobs")); $("appsPage").addEventListener("click", () => openSheet("apps")); $("cvsPage").addEventListener("click", () => { cvOpen = null; openSheet("cvs"); }); $("dealsPage").addEventListener("click", () => openSheet("deals"));
 $("sheetRun").addEventListener("click", async () => {
-  if (sheet === "jobs") openSites(); else if (sheet === "apps") editApp(null); else runTask();
+  if (sheet === "jobs") openSites(); else if (sheet === "apps") editApp(null); else if (sheet === "cvs") cvRun(); else runTask();
 });
 const siteBoxes = () => [...$("siteList").querySelectorAll("input")];
 function siteCount() {
@@ -822,6 +833,140 @@ $("siteGo").addEventListener("click", async () => {
   const ok = await change("/api/sites", { sites: [...siteBoxes(), $("siteWide").firstChild].filter(b => b.checked).map(b => b.value) });
   $("pickSites").close(); if (ok && sheet) runTask();
 });
+// CV: kho project và các bản CV chỉnh theo JD. Bản xem trước là trang /cv/<mã> trong khung, không có mã chạy bên trong.
+let cvData = { base: {}, entries: [], cvs: [] }, cvOpen = null, cvTimer = 0, cvAsk = {}, entryEditing = null;
+const cvNow = () => cvData.cvs.find(c => c.id === cvOpen);
+const cvButton = (key, title, company) => act(finds.cvs[key] ? "Xem CV" : "Tạo CV", async () => { cvOpen = finds.cvs[key] || null; openSheet("cvs"); await loadCvs(); if (!cvOpen) newCv({ key, title, company }); });
+async function loadCvs(redraw = true) {
+  clearTimeout(cvTimer);
+  try { cvData = await (await fetch("/api/cv")).json(); if (sheet === "cvs" && redraw) drawSheet(); } catch {}
+  if (cvData.cvs.some(c => c.busy)) cvTimer = setTimeout(() => loadCvs(!!cvOpen || pill === "list"), 2000);
+}
+async function cvPost(body) {
+  $("sheetNote").textContent = "";
+  try {
+    const r = await fetch("/api/cv", { method: "POST", headers: { "Content-Type": "application/json", "X-Aura": "1" }, body: JSON.stringify(body) }), data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    return { id: data.id };
+  } catch (e) { return { error: e.message && !/fetch|JSON/i.test(e.message) ? e.message : "Chưa lưu được, hãy thử lại." }; }
+}
+// Lưu rồi đọc lại kho; lỗi hiện trong hộp thoại nếu đang mở, nếu không thì trên đầu cửa sổ.
+async function cvChange(body, dialog, redraw = true) {
+  const done = await cvPost(body);
+  if (done.error) { (dialog ? dialog.querySelector(".err") : $("sheetNote")).textContent = done.error; return null; }
+  if (dialog) dialog.close();
+  await loadCvs(redraw); loadFinds(); return done;
+}
+function newCv(job = {}) {
+  if (!cvData.base.name) { $("sheetNote").textContent = "Hãy điền Thông tin chung và Kho project trước khi tạo CV."; return; }
+  const form = $("newCv").querySelector("form"); cvAsk = job; form.reset(); form.querySelector(".err").textContent = "";
+  for (const k of ["title", "company"]) form.elements.namedItem(k).value = job[k] || "";
+  $("newCv").showModal(); form.elements.namedItem(job.title ? "jd" : "title").focus();
+}
+$("newCv").querySelector("form").addEventListener("submit", async e => {
+  e.preventDefault(); const ask = e.submitter?.value !== "self", form = e.target, data = Object.fromEntries(new FormData(form));
+  if (ask && data.jd.trim().length < 80) { form.querySelector(".err").textContent = "Hãy dán JD trước khi phân tích, hoặc bấm Tự chọn project."; return; }
+  const made = await cvPost({ action: "new", key: cvAsk.key || "", ...data });
+  if (made.error) { form.querySelector(".err").textContent = made.error; return; }
+  cvOpen = made.id; $("newCv").close();
+  const asked = ask ? await cvPost({ action: "analyze", id: made.id }) : {};
+  await loadCvs(); loadFinds(); if (asked.error) $("sheetNote").textContent = asked.error;
+});
+function editEntry(e, kind) {
+  const box = $("editEntry"), form = box.querySelector("form"); entryEditing = e; form.reset(); box.querySelector(".err").textContent = "";
+  $("entryTitle").textContent = e ? "Sửa mục trong kho" : kind === "job" ? "Thêm kinh nghiệm" : "Thêm project"; box.querySelector(".drop").hidden = !e;
+  for (const k of ["kind", "name", "org", "period", "tools", "link", "check"]) form.elements.namedItem(k).value = e ? e[k] : k === "kind" ? kind : "";
+  form.elements.namedItem("bullets").value = e ? e.bullets.join("\n") : ""; box.showModal();
+}
+$("editEntry").querySelector("form").addEventListener("submit", e => { e.preventDefault(); cvChange({ action: "entry", ...(entryEditing ? { id: entryEditing.id } : {}), ...Object.fromEntries(new FormData(e.target)) }, $("editEntry")); });
+$("editEntry").querySelector(".drop").addEventListener("click", () => { if (confirm("Xóa " + entryEditing.name + " khỏi kho? Các bản CV đã tạo vẫn giữ nội dung cũ.")) cvChange({ action: "entry_remove", id: entryEditing.id }, $("editEntry")); });
+for (const id of ["newCv", "editEntry"]) $(id).querySelector(".cancel").addEventListener("click", () => $(id).close());
+function cvRun() {
+  if (cvNow()) { const frame = $("paper").querySelector("iframe"); frame.contentWindow.focus(); frame.contentWindow.print(); }
+  else if (pill === "list") newCv(); else editEntry(null, pill);
+}
+function cvCard(c) {
+  const names = c.pick.map(p => cvData.entries.find(e => e.id === p.id)).filter(e => e && e.kind === "project").map(e => e.name);
+  const tags = el("div", "tags", node("span", c.type === "ba" ? "Business Analyst" : "Data Analyst"));
+  if (c.busy) tags.append(el("span", "warn", "Đang phân tích JD…"));
+  if (finds.apps.items.some(a => a.id === c.key)) tags.append(node("span", "Có trong Ứng tuyển"));
+  return el("article", "card", el("div", "in", node("h4", c.title), el("div", "sub", [c.company, "Sửa " + new Date(c.updated * 1000).toLocaleDateString("vi-VN")].filter(Boolean).join(" · ")),
+    el("div", "sub", names.length ? "Project: " + names.join(", ") : "Chưa chọn project nào"), tags,
+    el("div", "acts", (() => { const b = act("Mở", () => { cvOpen = c.id; drawSheet(); $("cards").scrollTop = 0; }); b.className = "solid"; return b; })(), act("Xóa", () => { if (confirm("Xóa bản CV " + c.title + "?")) cvChange({ action: "remove", id: c.id }); }))));
+}
+function entryCard(e) {
+  const body = el("div", "in", node("h4", e.name), el("div", "sub", [e.org, e.period, e.tools].filter(Boolean).join(" · ")));
+  if (e.check) body.append(el("div", "tags", el("span", "warn", "Cần bổ sung: " + e.check)));
+  if (e.bullets.length) body.append(el("div", "memo", e.bullets.map(b => "• " + b).join("\n")));
+  const acts = el("div", "acts", act("Sửa", () => editEntry(e))); if (e.link) acts.prepend(link(e.link, "Mở link"));
+  body.append(acts); return el("article", "card", body);
+}
+function baseForm() {
+  const b = cvData.base, form = el("form", "box"), area = (name, label, value, rows, hint) => { const t = node("textarea"); t.name = name; t.rows = rows; t.value = value || ""; if (hint) t.placeholder = hint; return node("label", label, t); };
+  const input = (name, label) => { const n = node("input"); n.name = name; n.value = b[name] || ""; return node("label", label, n); }, lines = k => (b[k] || []).join("\n");
+  const save = node("button", "Lưu"); save.className = "solid"; form.style.margin = "0";
+  form.append(input("name", "Họ tên"), area("contact", "Liên hệ, mỗi dòng một mục", lines("contact"), 4, "Email, số điện thoại, LinkedIn, portfolio"), input("title_da", "Chức danh khi nộp Data Analyst"), area("summary_da", "Giới thiệu khi nộp Data Analyst", b.summary_da, 4), input("title_ba", "Chức danh khi nộp Business Analyst"), area("summary_ba", "Giới thiệu khi nộp Business Analyst", b.summary_ba, 4),
+    area("skills", "Kỹ năng, mỗi dòng một nhóm", (b.skills || []).map(s => (s.group ? s.group + ": " : "") + s.items.join(", ")).join("\n"), 6, "Data Analysis: Python, Pandas"), area("education", "Học vấn, phần sau dấu | nằm bên phải", lines("education"), 3, "Bachelor of IT, HUFLIT | Aug 2022 – Sep 2026"), area("activities", "Hoạt động", lines("activities"), 3), area("certs", "Chứng chỉ", lines("certs"), 3), save);
+  form.addEventListener("submit", async e => { e.preventDefault(); if (await cvChange({ action: "base", ...Object.fromEntries(new FormData(form)) })) $("sheetNote").textContent = "Đã lưu. Bản CV cũ giữ nguyên cho tới khi bạn sửa nó."; });
+  return form;
+}
+// Đọc lựa chọn từ các ô tích theo đúng thứ tự đang hiện, rồi lưu và tải lại bản xem trước.
+async function saveCv(extra = {}, redraw = false) {
+  const pick = [...$("cards").querySelectorAll(".pick")].filter(r => r.querySelector("label input").checked).map(r => ({ id: r.dataset.id, bullets: [...r.querySelectorAll("details input")].filter(b => b.checked).map(b => b.value) }));
+  if (await cvChange({ action: "save", id: cvOpen, pick, ...extra }, null, redraw) && !redraw) showPaper();
+}
+function pickRow(c, e) {
+  const chosen = c.pick.find(p => p.id === e.id), advice = c.advice?.projects.find(p => p.id === e.id), row = el("div", "pick"), box = node("input"), label = node("label", box, node("b", e.name)); row.dataset.id = e.id;
+  box.type = "checkbox"; box.checked = !!chosen; box.disabled = c.busy; box.addEventListener("change", () => saveCv());
+  if (advice) label.append(node("small", advice.score + " điểm"));
+  const up = act("↑", () => { const above = row.previousElementSibling; if (above?.classList.contains("pick")) { above.before(row); saveCv(); up.focus(); } }); up.className = "up"; up.title = "Đưa lên trên"; up.setAttribute("aria-label", "Đưa " + e.name + " lên trên"); up.disabled = c.busy;
+  label.append(up); row.append(label); if (advice?.reason) row.append(el("div", "why", node("small", advice.reason)));
+  if (e.bullets.length) row.append(node("details", node("summary", e.bullets.length + " gạch đầu dòng"), ...e.bullets.map(text => { const b = node("input"); b.type = "checkbox"; b.value = text; b.checked = chosen ? chosen.bullets.includes(text) : true; b.disabled = c.busy; b.addEventListener("change", () => saveCv()); return node("label", b, node("span", text)); })));
+  return row;
+}
+function cvEditor(c) {
+  const order = e => { const i = c.pick.findIndex(p => p.id === e.id); return i >= 0 ? i : 99 - (c.advice?.projects.find(p => p.id === e.id)?.score || 0) / 100; };
+  const rows = kind => cvData.entries.filter(e => e.kind === kind).sort((a, b) => order(a) - order(b)).map(e => pickRow(c, e)), out = [];
+  const back = act("‹ Các bản CV", () => { cvOpen = null; drawSheet(); }), again = act(c.advice ? "Phân tích lại JD" : "Phân tích JD", () => { if (!c.advice || confirm("Phân tích lại sẽ chọn lại project và tốn thêm một lượt hạn mức. Tiếp tục?")) cvChange({ action: "analyze", id: c.id }); }); again.disabled = c.busy;
+  out.push(el("div", "acts", back, again, link("/cv/" + c.id, "Mở riêng"))); out[0].style.marginTop = "0";
+  if (c.busy) out.push(el("div", "box", node("p", "Aura đang đọc JD và so với kho, thường dưới một phút.")));
+  if (c.error) out.push(el("div", "box", node("p", c.error)));
+  if (c.advice) out.push(el("div", "box", node("h3", "JD cần mà bạn đã có"), el("div", "tags", ...(c.advice.matched.length ? c.advice.matched.map(t => node("span", t)) : ["Chưa thấy mục nào."])),
+    node("h3", "JD cần mà kho chưa có"), c.advice.missing.length ? el("div", "tags", ...c.advice.missing.map(t => el("span", "warn", t))) : node("p", "Không thiếu mục nào."), node("h3", ""), node("p", "Aura không tự thêm phần còn thiếu vào CV. Nếu bạn thật sự có, hãy ghi vào kho.")));
+  const type = (id, name) => { const b = act(name, () => saveCv({ type: id }, true), c.type === id); b.disabled = c.busy; return b; }, sum = node("textarea"); sum.rows = 5; sum.value = c.summary; sum.disabled = c.busy; sum.setAttribute("aria-label", "Giới thiệu"); sum.addEventListener("change", () => saveCv({ summary: sum.value }));
+  out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), el("div", "box", node("h3", "Giới thiệu"), sum, el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
+  return out;
+}
+function showPaper() {
+  const c = cvNow(); if (!c) return;
+  let paper = $("paper"), frame;
+  if (!paper) {
+    paper = el("div", ""); paper.id = "paper"; frame = node("iframe"); frame.title = "Xem trước CV"; paper.append(frame);
+    const note = node("p"); note.id = "fit"; $("aside").replaceChildren(note, paper);
+    frame.addEventListener("load", () => {
+      const main = frame.contentDocument?.querySelector("main"); if (!main) return;
+      // Khổ A4 trừ lề 11mm trên dưới; 1mm là 96/25.4 điểm ảnh.
+      const mm = 96 / 25.4, pages = (main.scrollHeight - 22 * mm) / (275 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
+      frame.style.height = tall + "px"; frame.style.transform = "scale(" + k + ")"; paper.style.height = tall * k + "px";
+      note.className = pages > 1 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang. Với vị trí Intern hay Junior nên gọn trong 1 trang, bạn bỏ bớt vài dòng nhé." : "Vừa 1 trang A4.";
+    });
+  }
+  paper.querySelector("iframe").src = "/cv/" + c.id + "?" + c.updated;
+}
+addEventListener("resize", () => { if (sheet === "cvs" && $("paper")) showPaper(); });
+function drawCvs() {
+  const c = cvNow(), info = SHEETS.cvs, run = $("sheetRun"), body = $("sheetBody"), at = $("cards").scrollTop, opened = new Set([...$("cards").querySelectorAll("details[open]")].map(n => n.closest(".pick")?.dataset.id));
+  $("sheetTitle").textContent = c ? "CV: " + c.title : info.title; $("sheetInfo").textContent = c ? c.company || "Chưa ghi công ty" : cvData.cvs.length + " bản CV · " + cvData.entries.filter(e => e.kind === "project").length + " project trong kho";
+  run.disabled = !!c?.busy; run.hidden = !c && pill === "base"; run.textContent = c ? "In hoặc lưu PDF" : { list: "Tạo CV", project: "Thêm project", job: "Thêm kinh nghiệm" }[pill] || "";
+  $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name, () => { pill = id; cvOpen = null; drawSheet(); $("cards").scrollTop = 0; }, !c && pill === id)));
+  body.className = c ? "cv" : "wide";
+  if (c) { $("cards").replaceChildren(...cvEditor(c)); for (const r of $("cards").querySelectorAll(".pick")) if (opened.has(r.dataset.id)) r.querySelector("details").open = true; showPaper(); }
+  else {
+    $("aside").replaceChildren(); const rows = pill === "list" ? cvData.cvs.map(cvCard) : pill === "base" ? [baseForm()] : cvData.entries.filter(e => e.kind === pill).map(entryCard);
+    $("cards").replaceChildren(...(rows.length ? rows : [el("div", "none", node("b", pill === "list" ? "Chưa có bản CV nào" : "Kho đang trống"), pill === "list" ? "Bấm Tạo CV ở đây, hoặc ở một tin trong Việc làm hay Ứng tuyển." : "Bấm nút ở góc trên để thêm mục đầu tiên.")]));
+  }
+  $("cards").scrollTop = at;
+}
 $("pickSites").addEventListener("click", e => { if (e.target === $("pickSites")) $("pickSites").close(); });
 async function runTask() {
   const info = SHEETS[sheet];

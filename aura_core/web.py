@@ -5,13 +5,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import finds, images
+from . import cv, finds, images
 from . import tasks as task_module
 from .app import MAX_TEXT, TOO_LONG
 
 PAGE = Path(__file__).with_name("app.html")
 CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; "
-       "img-src 'self' data: blob:; frame-ancestors 'none'")
+       "img-src 'self' data: blob:; frame-src 'self'; frame-ancestors 'none'")
+CV_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"  # chỉ app được nhúng để xem trước
 
 
 def make_server(app, port):
@@ -24,11 +25,11 @@ def make_server(app, port):
             return self.headers.get("Host") in hosts and \
                 (origin is None or origin in {f"http://{h}" for h in hosts})
 
-        def _send(self, code, body, content_type="application/json; charset=utf-8"):
+        def _send(self, code, body, content_type="application/json; charset=utf-8", csp=CSP):
             data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             self.send_response(code)
             for name, value in (("Content-Type", content_type), ("Content-Length", str(len(data))),
-                                ("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff"),
+                                ("Content-Security-Policy", csp), ("X-Content-Type-Options", "nosniff"),
                                 ("Cross-Origin-Resource-Policy", "same-origin"),
                                 ("Cache-Control", "no-store")):
                 self.send_header(name, value)
@@ -50,8 +51,14 @@ def make_server(app, port):
                 if not file or not file.exists():
                     return self._send(404, {"error": "image"})
                 return self._send(200, file.read_bytes(), images.TYPES[file.suffix[1:]])
+            if url.path.startswith("/cv/"):
+                page = cv.page(app.store, url.path[4:])
+                return self._send(200, page.encode(), "text/html; charset=utf-8", CV_CSP) if page else \
+                    self._send(404, {"error": "cv"})
+            if url.path == "/api/cv":
+                return self._send(200, cv.overview(app.store, app.cv_busy))
             if url.path == "/api/finds":
-                return self._send(200, {"jobs": finds.jobs(app.store), "apps": finds.applications(app.store), "deals": finds.deals()})
+                return self._send(200, {"jobs": finds.jobs(app.store), "apps": finds.applications(app.store), "cvs": cv.by_job(app.store), "deals": finds.deals()})
             if url.path == "/api/state":
                 try:
                     after = int(query.get("after", 0))
@@ -102,6 +109,13 @@ def make_server(app, port):
                 except finds.FindError as e:
                     return self._send(422, {"error": str(e)})
                 return self._send(200, {"ok": True})
+            if self.path == "/api/cv":
+                try:
+                    if body.get("action") == "analyze":
+                        return self._send(200, {"id": app.analyze_cv(body.get("id"))})
+                    return self._send(200, {"id": cv.change(app.store, body)})
+                except cv.CvError as e:
+                    return self._send(422, {"error": str(e)})
             if self.path == "/api/stop":
                 return self._send(200, {"stopped": app.cancel(lambda turn: turn.conversation == conversation)})
             if self.path == "/api/send" and len(text.strip()) > MAX_TEXT:

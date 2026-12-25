@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
-from . import finds
+from . import cv, finds
 from . import images as image_files
 from . import tasks as task_module
 from .claude import (MODELS, Cancelled, ClaudeError, ClaudeRunner, SessionMissing, Turn, clean_env, find_claude, find_model,
@@ -52,6 +52,7 @@ class App:
         self.turns = []  # các lượt đang chờ hoặc đang chạy
         self.turns_lock = threading.Lock()
         self.running = set()
+        self.cv_busy = set()  # các bản CV đang được phân tích
         self.running_lock = threading.Lock()
         self.pending = Counter()  # số câu đang chờ trả lời của từng hội thoại
         self.stop = threading.Event()
@@ -334,6 +335,30 @@ class App:
             except Exception:
                 log.exception("Lỗi khi xử lý một lượt gọi Claude")
             self.usage_stale = True
+
+    def analyze_cv(self, key):
+        """Nhờ Claude chọn project cho một bản CV, ở làn việc nền để không chặn trò chuyện."""
+        cv.check_jd(self.store, key)
+        with self.running_lock:
+            if key in self.cv_busy:
+                return key
+            self.cv_busy.add(key)
+
+        def job():
+            try:
+                answer, _ = self.runner.run(cv.prompt(self.store, key), kind="manual", tools=[], json_schema=cv.SCHEMA)
+                cv.apply_advice(self.store, key, answer)
+            except (ClaudeError, cv.CvError) as e:
+                cv.set_error(self.store, key, str(e))
+            except Exception:
+                log.exception("Lỗi khi phân tích JD")
+                cv.set_error(self.store, key, "Chưa phân tích được, hãy thử lại.")
+            finally:
+                with self.running_lock:
+                    self.cv_busy.discard(key)
+
+        self.task_jobs.put(job)
+        return key
 
     # Tác vụ
     def start_task(self, task, manual=False):
