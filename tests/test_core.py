@@ -539,7 +539,7 @@ class CvTests(Base):
             "name": "Tên <b>Riêng</b>", "contact": ["toi@example.com", "https://a.vn/x"], "summary_da": "Tóm tắt DA", "summary_ba": "Tóm tắt BA",
             "skills": "Data: Python, SQL\nTool: Figma", "education": "Bachelor | 2026"}, "entries": [
                 {"kind": "project", "name": "P1", "bullets": "- một\n\n• hai <i>\nba"}, {"kind": "project", "name": "P2", "bullets": ["bốn"]},
-                {"kind": "job", "name": "J1", "org": "Cty", "bullets": ["năm"]}]})
+                {"kind": "job", "name": "J1", "org": "Cty", "bullets": ["năm", "sáu"]}]})
         self.p1, self.p2, self.j1 = [e["id"] for e in cv.load(self.store)["entries"]]
         self.id = cv.change(self.store, {"action": "new", "title": "DA", "company": "Cty A", "key": "k", "jd": self.JD})
 
@@ -557,6 +557,14 @@ class CvTests(Base):
         self.assertIn("Tóm tắt BA", page)
         self.assertIn('<a href="mailto:toi@example.com">', page)
         self.assertNotIn("năm", page)
+        cv.change(self.store, {"action": "save", "id": self.id, "role": "Data <Ops>", "summary": "Riêng cho tin này"})
+        page = cv.page(self.store, self.id)
+        self.assertIn('<p class="role">Data &lt;Ops&gt;</p>', page)
+        self.assertIn("Riêng cho tin này", page)
+        self.assertIn("<li>ba</li>", page)
+        cv.change(self.store, {"action": "save", "id": self.id, "type": "ba"})
+        self.assertIn("Tóm tắt BA", cv.page(self.store, self.id))
+        page = cv.page(self.store, self.id)
         cv.change(self.store, {"action": "entry_remove", "id": self.p1})
         self.assertEqual(cv.page(self.store, self.id), page)
         self.assertEqual(cv.by_job(self.store), {"k": self.id})
@@ -581,10 +589,10 @@ class CvTests(Base):
         answer = {"type": "ba", "projects": [{"id": self.p2, "score": 40, "use": False, "reason": "ít", "bullets": []},
                                              {"id": self.p1, "score": 900, "use": True, "reason": "hợp", "bullets": [2, 0, 77]},
                                              {"id": "bịa", "score": 99, "use": True, "reason": "", "bullets": [0]}],
-                  "skills": ["SQL", "Tableau"], "matched": ["SQL"], "missing": ["Power BI", 3]}
+                  "jobs": [{"id": self.j1, "bullets": [1, 9]}, {"id": "lạ", "bullets": [0]}, 3], "skills": ["SQL", "Tableau"], "matched": ["SQL"], "missing": ["Power BI", 3]}
         cv.apply_advice(self.store, self.id, json.dumps(answer))
         now = self.cv()
-        self.assertEqual(now["pick"], [{"id": self.p1, "bullets": ["một", "ba"]}, {"id": self.j1, "bullets": ["năm"]}])
+        self.assertEqual(now["pick"], [{"id": self.p1, "bullets": ["một", "ba"]}, {"id": self.j1, "bullets": ["sáu"]}])
         self.assertEqual([(p["id"], p["score"]) for p in now["advice"]["projects"]], [(self.p1, 100), (self.p2, 40)])
         self.assertEqual((now["type"], now["summary"], now["skills"], now["advice"]["missing"]), ("ba", "Tóm tắt BA", ["SQL"], ["Power BI"]))
         page = cv.page(self.store, self.id)

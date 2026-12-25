@@ -15,13 +15,16 @@ KINDS = ("project", "job")
 MAX_JD, MIN_JD, MAX_PICKED = 20_000, 80, 4
 LINES = ("contact", "education", "activities", "certs")
 SCHEMA = json.dumps({
-    "type": "object", "required": ["type", "projects", "skills", "matched", "missing"],
+    "type": "object", "required": ["type", "projects", "jobs", "skills", "matched", "missing"],
     "properties": {
         "type": {"enum": list(TYPES)},
         "projects": {"type": "array", "items": {
             "type": "object", "required": ["id", "score", "use", "reason", "bullets"],
             "properties": {"id": {"type": "string"}, "score": {"type": "integer"}, "use": {"type": "boolean"},
                            "reason": {"type": "string"}, "bullets": {"type": "array", "items": {"type": "integer"}}}}},
+        "jobs": {"type": "array", "items": {
+            "type": "object", "required": ["id", "bullets"],
+            "properties": {"id": {"type": "string"}, "bullets": {"type": "array", "items": {"type": "integer"}}}}},
         "skills": {"type": "array", "items": {"type": "string"}},
         "matched": {"type": "array", "items": {"type": "string"}},
         "missing": {"type": "array", "items": {"type": "string"}}}})
@@ -126,6 +129,16 @@ def _pick(data, wanted):
     return picked
 
 
+def _set_type(data, cv, kind):
+    cv.update(type=kind, role=data["base"][f"title_{kind}"], summary=data["base"][f"summary_{kind}"])
+
+
+def _some(entry, wanted):
+    """Các gạch đầu dòng theo số thứ tự Claude chọn; không chọn được dòng nào thì giữ hết."""
+    wanted = wanted if isinstance(wanted, list) else []
+    return [b for i, b in enumerate(entry["bullets"]) if i in wanted] or entry["bullets"]
+
+
 def _compose(data, cv):
     """Chép nội dung vào bản CV, để sửa kho về sau không làm đổi bản đã gửi đi."""
     known = {e["id"]: e for e in data["entries"]}
@@ -163,7 +176,7 @@ def change(store, body):
             kind = body.get("type") if body.get("type") in TYPES else "da"
             cv = {"id": uuid.uuid4().hex[:12], "key": _text(body.get("key")), "title": _text(body.get("title"), 300),
                   "company": _text(body.get("company"), 300), "jd": _text(body.get("jd"), MAX_JD), "created": time.time(),
-                  "type": kind, "summary": data["base"][f"summary_{kind}"], "skills": [], "advice": None, "error": "",
+                  "type": kind, "role": data["base"][f"title_{kind}"], "summary": data["base"][f"summary_{kind}"], "skills": [], "advice": None, "error": "",
                   "pick": [{"id": e["id"], "bullets": e["bullets"]} for e in data["entries"] if e["kind"] == "job"]}
             if not cv["title"]:
                 raise CvError("Hãy ghi tên vị trí.")
@@ -172,11 +185,10 @@ def change(store, body):
             key = cv["id"]
         elif action == "save":
             cv, key = _find(data["cvs"], body.get("id")), body.get("id")
-            if body.get("type") in TYPES and body["type"] != cv["type"]:
-                cv["type"] = body["type"]
-                cv["summary"] = data["base"][f"summary_{cv['type']}"]
-            elif "summary" in body:
-                cv["summary"] = _text(body["summary"], 2000)
+            if body.get("type") in TYPES:  # bấm lại loại đang dùng là lấy lại chức danh và giới thiệu mẫu
+                _set_type(data, cv, body["type"])
+            else:
+                cv.update({k: _text(body[k], 2000) for k in ("role", "summary") if k in body})
             cv["pick"] = _pick(data, body.get("pick", cv["pick"]))
             _compose(data, cv)
         else:
@@ -199,7 +211,7 @@ def prompt(store, key):
     fields = ("id", "name", "org", "period", "tools")
     kho = {"projects": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(e["bullets"]))}
                         for e in data["entries"] if e["kind"] == "project"],
-           "kinh_nghiem": [{**{k: e[k] for k in fields[1:]}, "bullets": e["bullets"]} for e in data["entries"] if e["kind"] == "job"],
+           "kinh_nghiem": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(e["bullets"]))} for e in data["entries"] if e["kind"] == "job"],
            "ky_nang": [i for s in base["skills"] for i in s["items"]],
            "hoc_van": base["education"], "chung_chi": base["certs"], "hoat_dong": base["activities"]}
     jd = re.sub(r"</?\s*jd\s*>", "", cv["jd"], flags=re.I)
@@ -207,6 +219,8 @@ def prompt(store, key):
 
 - type: "da" nếu tin thiên về phân tích dữ liệu, "ba" nếu thiên về phân tích nghiệp vụ.
 - projects: chấm mọi project trong kho. score từ 0 đến 100 theo mức hợp với yêu cầu của JD. use là true cho 2 đến {MAX_PICKED} project nên đưa vào, ít hơn nếu không đủ project hợp. bullets là số thứ tự các gạch đầu dòng nên giữ. reason là một câu tiếng Việt ngắn, nói rõ yêu cầu nào của JD khớp.
+- jobs: với mọi mục trong kinh_nghiem, chọn số thứ tự các gạch đầu dòng liên quan JD nhất, ít nhất 1 dòng mỗi nơi.
+- CV phải gọn trong một trang A4, nên tổng số gạch đầu dòng của cả projects và jobs chỉ khoảng 11 đến 13.
 - skills: các kỹ năng trong ky_nang mà JD cần, viết đúng như trong kho, quan trọng nhất trước.
 - matched: tối đa 8 yêu cầu của JD mà kho có bằng chứng.
 - missing: tối đa 8 yêu cầu của JD mà kho không có bằng chứng. Viết ngắn, bằng tiếng Việt. Không đoán là ứng viên có.
@@ -249,12 +263,13 @@ def apply_advice(store, key, answer):
             score = row["score"] if isinstance(row.get("score"), int) else 0
             advice.append({"id": entry["id"], "score": max(0, min(100, score)), "reason": str(row.get("reason") or "")[:400]})
             if row.get("use") is True and len(picked) < MAX_PICKED:
-                wanted = row.get("bullets") if isinstance(row.get("bullets"), list) else []
-                picked.append({"id": entry["id"], "bullets": [b for i, b in enumerate(entry["bullets"]) if i in wanted] or entry["bullets"]})
+                picked.append({"id": entry["id"], "bullets": _some(entry, row.get("bullets"))})
         items = [i for s in data["base"]["skills"] for i in s["items"]]
-        jobs = [p for p in cv["pick"] if any(e["id"] == p["id"] and e["kind"] == "job" for e in data["entries"])]
+        kept = found.get("jobs") if isinstance(found.get("jobs"), list) else []
+        kept = {r["id"]: r.get("bullets") for r in kept if isinstance(r, dict) and isinstance(r.get("id"), str)}
+        jobs = [{"id": e["id"], "bullets": _some(e, kept.get(e["id"]))} for e in data["entries"] if e["kind"] == "job"]
         if found["type"] != cv["type"]:
-            cv["type"], cv["summary"] = found["type"], data["base"][f"summary_{found['type']}"]
+            _set_type(data, cv, found["type"])
         cv.update(pick=picked + jobs, error="", skills=[s for s in found.get("skills") or [] if s in items] if isinstance(found.get("skills"), list) else [],
                   advice={"projects": advice, "matched": _phrases(found.get("matched")), "missing": _phrases(found.get("missing"))})
         _compose(data, cv)
@@ -273,7 +288,7 @@ def set_error(store, key, text):
 STYLE = """@page { size: A4; margin: 11mm 14mm; } * { box-sizing: border-box; }
 body { margin: 0; background: #fff; color: #111; font: 9.7pt/1.34 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
 main { width: 210mm; padding: 11mm 14mm; } a { color: inherit; text-decoration: none; }
-h1 { margin: 0; font-size: 19pt; line-height: 1.15; } .role { margin: 1mm 0 0; font-size: 12pt; color: #1f5f4a; font-weight: 700; } .contact { margin: 1.5mm 0 0; font-size: 9.4pt; color: #333; }
+h1 { margin: 0; font-size: 19pt; line-height: 1.15; } .role { margin: 1mm 0 0; font-size: 12pt; color: #1f5f4a; font-weight: 700; } .contact { margin: 1.5mm 0 0; font-size: 9.4pt; color: #333; display: flex; flex-wrap: wrap; gap: 0 4.5mm; }
 h2 { margin: 3.4mm 0 1.3mm; padding-bottom: .8mm; border-bottom: .35mm solid #1f5f4a; font-size: 10.6pt; letter-spacing: .04em; text-transform: uppercase; color: #1f5f4a; break-after: avoid; }
 p { margin: 0; } ul { margin: .8mm 0 0; padding-left: 4.6mm; } li { margin: .3mm 0; break-inside: avoid; } .item { margin-top: 1.9mm; } h2 + .item { margin-top: 0; }
 .row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; color: #333; } .sub { color: #333; font-style: italic; }
@@ -314,7 +329,8 @@ def page(store, key):
     base, entries = cv["content"]["base"], cv["content"]["entries"]
     first = {s: i for i, s in enumerate(cv["skills"])}
     skills = [f"<p><b>{escape(s['group'])}{':' if s['group'] else ''}</b> "
-              + escape(", ".join(sorted(s["items"], key=lambda i: first.get(i, len(first))))) + "</p>" for s in base["skills"]]
+              + escape(", ".join(sorted(s["items"], key=lambda i: first.get(i, len(first))))) + "</p>" 
+              for s in sorted(base["skills"], key=lambda s: min(first.get(i, len(first)) for i in s["items"]))]
     parts = [("Summary", f"<p>{escape(cv['summary'])}</p>" if cv["summary"] else ""),
              ("Experience", "".join(_item(e) for e in entries if e["kind"] == "job")),
              ("Projects", "".join(_item(e) for e in entries if e["kind"] == "project")),
@@ -324,7 +340,7 @@ def page(store, key):
              ("Certifications", "".join(map(_row, base["certs"])))]
     sections = "".join(f"<section><h2>{name}</h2>{html}</section>" for name, html in parts if html)
     title = escape("CV " + base["name"] + (" - " + cv["company"] if cv["company"] else ""))
-    role = escape(base[f"title_{cv['type']}"] or TYPES[cv["type"]])
+    role = escape(cv.get("role") or base[f"title_{cv['type']}"] or TYPES[cv["type"]])
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title><style>{STYLE}</style></head>'
             f'<body><main><h1>{escape(base["name"])}</h1><p class="role">{role}</p>'
-            f'<p class="contact">{" · ".join(map(_linked, base["contact"]))}</p>{sections}</main></body></html>')
+            f'<p class="contact">{" ".join(f"<span>{_linked(c)}</span>" for c in base["contact"])}</p>{sections}</main></body></html>')

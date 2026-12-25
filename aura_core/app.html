@@ -927,14 +927,15 @@ function pickRow(c, e) {
 function cvEditor(c) {
   const order = e => { const i = c.pick.findIndex(p => p.id === e.id); return i >= 0 ? i : 99 - (c.advice?.projects.find(p => p.id === e.id)?.score || 0) / 100; };
   const rows = kind => cvData.entries.filter(e => e.kind === kind).sort((a, b) => order(a) - order(b)).map(e => pickRow(c, e)), out = [];
-  const back = act("‹ Các bản CV", () => { cvOpen = null; drawSheet(); }), again = act(c.advice ? "Phân tích lại JD" : "Phân tích JD", () => { if (!c.advice || confirm("Phân tích lại sẽ chọn lại project và tốn thêm một lượt hạn mức. Tiếp tục?")) cvChange({ action: "analyze", id: c.id }); }); again.disabled = c.busy;
+  const back = act("‹ Các bản CV", () => { cvOpen = null; drawSheet(); }), again = act(c.advice ? "Phân tích lại JD" : "Phân tích JD", () => { if (!c.advice || confirm("Phân tích lại sẽ chọn lại project, các dòng kinh nghiệm và tốn thêm một lượt hạn mức. Tiếp tục?")) cvChange({ action: "analyze", id: c.id }); }); again.disabled = c.busy;
   out.push(el("div", "acts", back, again, link("/cv/" + c.id, "Mở riêng"))); out[0].style.marginTop = "0";
   if (c.busy) out.push(el("div", "box", node("p", "Aura đang đọc JD và so với kho, thường dưới một phút.")));
   if (c.error) out.push(el("div", "box", node("p", c.error)));
   if (c.advice) out.push(el("div", "box", node("h3", "JD cần mà bạn đã có"), el("div", "tags", ...(c.advice.matched.length ? c.advice.matched.map(t => node("span", t)) : ["Chưa thấy mục nào."])),
     node("h3", "JD cần mà kho chưa có"), c.advice.missing.length ? el("div", "tags", ...c.advice.missing.map(t => el("span", "warn", t))) : node("p", "Không thiếu mục nào."), node("h3", ""), node("p", "Aura không tự thêm phần còn thiếu vào CV. Nếu bạn thật sự có, hãy ghi vào kho.")));
   const type = (id, name) => { const b = act(name, () => saveCv({ type: id }, true), c.type === id); b.disabled = c.busy; return b; }, sum = node("textarea"); sum.rows = 5; sum.value = c.summary; sum.disabled = c.busy; sum.setAttribute("aria-label", "Giới thiệu"); sum.addEventListener("change", () => saveCv({ summary: sum.value }));
-  out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), el("div", "box", node("h3", "Giới thiệu"), sum, el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
+  const role = node("input"); role.value = c.role || cvData.base["title_" + c.type]; role.disabled = c.busy; role.addEventListener("change", () => saveCv({ role: role.value }));
+  out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), el("div", "box", node("label", "Chức danh dưới tên", role), node("label", "Giới thiệu", sum), node("p", "Lấy lại chức danh và giới thiệu mẫu:"), el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
   return out;
 }
 function showPaper() {
