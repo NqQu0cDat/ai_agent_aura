@@ -300,7 +300,7 @@ main { width: 210mm; padding: 11.2mm 10mm; } a { color: inherit; text-decoration
 header { text-align: center; } h1 { font-size: 18pt; line-height: 21.6pt; } .role { margin: 2.7pt 0 2.3pt; font-size: 13pt; line-height: 16.9pt; } .contact { margin-bottom: 1.2pt; } i { font-style: normal; padding: 0 3pt; }
 h2 { margin: 8pt 0 3.3pt; padding-bottom: 1.3pt; border-bottom: .75pt solid #000; font-size: 12.5pt; line-height: 16.25pt; text-transform: uppercase; break-after: avoid; }
 ul { padding-left: 3.95mm; } li { break-inside: avoid; } .item + .item { margin-top: 4.3pt; } .line { margin-top: 1.4pt; }
-.row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; text-transform: uppercase; } .up { text-transform: uppercase; } .head { break-inside: avoid; break-after: avoid; }
+.row { display: flex; justify-content: space-between; gap: 3mm; break-after: avoid; } .row span { white-space: nowrap; text-transform: uppercase; } .up { text-transform: uppercase; font-kerning: none; } .keep { break-inside: avoid; } .head { break-inside: avoid; break-after: avoid; }
 .skill { display: grid; grid-template-columns: 135pt 1fr; margin-top: 1.4pt; }
 @media print { main { width: auto; padding: 0; } }"""
 
@@ -383,7 +383,7 @@ def page(store, key):
              ("Skills", "".join(skills)),
              ("Projects", "".join(_item(e) for e in entries if e["kind"] == "project")),
              ("Work experience", "".join(_item(e) for e in entries if e["kind"] == "job")),
-             ("Education", "".join(map(_row, base["education"]))),
+             ("Education", f'<div class="keep">{"".join(map(_row, base["education"]))}</div>' if base["education"] else ""),
              ("Certifications", "".join(_date_row(c) or f"<p>{_linked(c)}</p>" for c in base["certs"])),
              ("Activities", "".join(map(_row, base["activities"])))]
     webs = [c for c in base["contact"] if _web(c)]
