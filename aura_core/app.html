@@ -953,7 +953,7 @@ function showPaper() {
       // Khổ A4 trừ lề 11,2mm trên dưới; 1mm là 96/25.4 điểm ảnh.
       const mm = 96 / 25.4, pages = (main.scrollHeight - 22.4 * mm) / (274.6 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
       frame.style.height = tall + "px"; frame.style.transform = "scale(" + k + ")"; paper.style.height = tall * k + "px";
-      note.className = pages > 1 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang. Muốn gọn trong 1 trang thì bạn bỏ bớt vài dòng nhé." : "Vừa 1 trang A4.";
+      note.className = pages > 3 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang A4." + (pages > 3 ? " Bạn nên bỏ bớt vài dòng để còn tối đa 3 trang." : "") : "Vừa 1 trang A4.";
     });
   }
   paper.querySelector("iframe").src = "/cv/" + c.id + "?" + c.updated;

@@ -226,7 +226,7 @@ def prompt(store, key):
 - type: "da" nếu tin thiên về phân tích dữ liệu, "ba" nếu thiên về phân tích nghiệp vụ.
 - projects: chấm mọi project trong kho. score từ 0 đến 100 theo mức hợp với yêu cầu của JD. use là true cho 2 đến {MAX_PICKED} project nên đưa vào, ít hơn nếu không đủ project hợp. bullets là số thứ tự các gạch đầu dòng nên giữ. reason là một câu tiếng Việt ngắn, nói rõ yêu cầu nào của JD khớp.
 - jobs: với mọi mục trong kinh_nghiem, chọn số thứ tự các gạch đầu dòng liên quan JD nhất, ít nhất 1 dòng mỗi nơi.
-- CV phải gọn trong một trang A4, nên tổng số gạch đầu dòng của cả projects và jobs chỉ khoảng 11 đến 13.
+- CV dài được tới 3 trang A4, nên giữ đủ các gạch đầu dòng giúp ích cho JD này, chỉ bỏ dòng không liên quan.
 - skills: các kỹ năng trong ky_nang mà JD cần, viết đúng như trong kho, quan trọng nhất trước.
 - matched: tối đa 8 yêu cầu của JD mà kho có bằng chứng.
 - missing: tối đa 8 yêu cầu của JD mà kho không có bằng chứng. Viết ngắn, bằng tiếng Việt. Không đoán là ứng viên có.
@@ -300,7 +300,7 @@ main { width: 210mm; padding: 11.2mm 10mm; } a { color: inherit; text-decoration
 header { text-align: center; } h1 { font-size: 18pt; line-height: 21.6pt; } .role { margin: 2.7pt 0 2.3pt; font-size: 13pt; line-height: 16.9pt; } .contact { margin-bottom: 1.2pt; } i { font-style: normal; padding: 0 3pt; }
 h2 { margin: 8pt 0 3.3pt; padding-bottom: 1.3pt; border-bottom: .75pt solid #000; font-size: 12.5pt; line-height: 16.25pt; text-transform: uppercase; break-after: avoid; }
 ul { padding-left: 3.95mm; } li { break-inside: avoid; } .item + .item { margin-top: 4.3pt; } .line { margin-top: 1.4pt; }
-.row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; text-transform: uppercase; } .up { text-transform: uppercase; }
+.row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; text-transform: uppercase; } .up { text-transform: uppercase; } .head { break-inside: avoid; break-after: avoid; }
 .skill { display: grid; grid-template-columns: 135pt 1fr; margin-top: 1.4pt; }
 @media print { main { width: auto; padding: 0; } }"""
 
@@ -358,7 +358,7 @@ def _item(entry):
     if entry["kind"] == "job":
         head = f'<div class="row"><b class="up">{escape(entry["org"] or entry["name"])}</b>{period}</div>'
         head += f"<p><b>{escape(entry['name'])}</b></p>" if entry["org"] else ""
-        return f'<div class="item">{head}<div class="line">{body}</div>{tools}</div>'
+        return f'<div class="item"><div class="head">{head}</div><div class="line">{body}</div>{tools}</div>'
     head = f'<div class="row"><b>{escape(entry["name"])}</b>{period}</div>'
     if entry["org"]:
         label = "<b>Position:</b> " if "—" in entry["org"] else ""  # "Data Analyst — Personal Project"
@@ -366,7 +366,7 @@ def _item(entry):
     if entry["link"]:
         label = "Repository" if "github.com/" in entry["link"] else "Link"
         head += f'<p class="line"><b>{label}:</b> {_linked(entry["link"])}</p>'
-    return f'<div class="item">{head}<div class="line">{body}</div>{tools}</div>'
+    return f'<div class="item"><div class="head">{head}</div><div class="line">{body}</div>{tools}</div>'
 
 
 def page(store, key):
