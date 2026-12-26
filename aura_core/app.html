@@ -912,7 +912,7 @@ function baseForm() {
 }
 // Đọc lựa chọn từ các ô tích theo đúng thứ tự đang hiện, rồi lưu và tải lại bản xem trước.
 async function saveCv(extra = {}, redraw = false) {
-  const pick = [...$("cards").querySelectorAll(".pick")].filter(r => r.querySelector("label input").checked).map(r => ({ id: r.dataset.id, bullets: [...r.querySelectorAll("details input")].filter(b => b.checked).map(b => b.value) }));
+  const pick = [...$("cards").querySelectorAll(".pick[data-id]")].filter(r => r.querySelector("label input").checked).map(r => ({ id: r.dataset.id, bullets: [...r.querySelectorAll("details input")].filter(b => b.checked).map(b => b.value) }));
   if (await cvChange({ action: "save", id: cvOpen, pick, ...extra }, null, redraw) && !redraw) showPaper();
 }
 function pickRow(c, e) {
@@ -935,7 +935,8 @@ function cvEditor(c) {
     node("h3", "JD cần mà kho chưa có"), c.advice.missing.length ? el("div", "tags", ...c.advice.missing.map(t => el("span", "warn", t))) : node("p", "Không thiếu mục nào."), node("h3", ""), node("p", "Aura không tự thêm phần còn thiếu vào CV. Nếu bạn thật sự có, hãy ghi vào kho.")));
   const type = (id, name) => { const b = act(name, () => saveCv({ type: id }, true), c.type === id); b.disabled = c.busy; return b; }, sum = node("textarea"); sum.rows = 5; sum.value = c.summary; sum.disabled = c.busy; sum.setAttribute("aria-label", "Giới thiệu"); sum.addEventListener("change", () => saveCv({ summary: sum.value }));
   const role = node("input"); role.value = c.role || cvData.base["title_" + c.type]; role.disabled = c.busy; role.addEventListener("change", () => saveCv({ role: role.value }));
-  out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), el("div", "box", node("label", "Chức danh dưới tên", role), node("label", "Giới thiệu", sum), node("p", "Lấy lại chức danh và giới thiệu mẫu:"), el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
+  const groups = (cvData.base.skills || []).map(s => { const b = node("input"); b.type = "checkbox"; b.value = s.group; b.checked = !(c.skip || []).includes(s.group); b.disabled = c.busy; b.addEventListener("change", () => saveCv({ skip: [...skills.querySelectorAll("input")].filter(x => !x.checked).map(x => x.value) })); return el("div", "pick", node("label", b, node("b", s.group || s.items.join(", ")))); }), skills = el("div", "box groups", node("h3", "Nhóm kỹ năng"), ...groups);
+  out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), skills, el("div", "box", node("label", "Chức danh dưới tên", role), node("label", "Giới thiệu", sum), node("p", "Lấy lại chức danh và giới thiệu mẫu:"), el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
   return out;
 }
 function showPaper() {
@@ -946,8 +947,8 @@ function showPaper() {
     const note = node("p"); note.id = "fit"; $("aside").replaceChildren(note, paper);
     frame.addEventListener("load", () => {
       const main = frame.contentDocument?.querySelector("main"); if (!main) return;
-      // Khổ A4 trừ lề 11mm trên dưới; 1mm là 96/25.4 điểm ảnh.
-      const mm = 96 / 25.4, pages = (main.scrollHeight - 22 * mm) / (275 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
+      // Khổ A4 trừ lề 9mm trên dưới; 1mm là 96/25.4 điểm ảnh.
+      const mm = 96 / 25.4, pages = (main.scrollHeight - 18 * mm) / (279 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
       frame.style.height = tall + "px"; frame.style.transform = "scale(" + k + ")"; paper.style.height = tall * k + "px";
       note.className = pages > 1 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang. Với vị trí Intern hay Junior nên gọn trong 1 trang, bạn bỏ bớt vài dòng nhé." : "Vừa 1 trang A4.";
     });
@@ -961,7 +962,7 @@ function drawCvs() {
   run.disabled = !!c?.busy; run.hidden = !c && pill === "base"; run.textContent = c ? "In hoặc lưu PDF" : { list: "Tạo CV", project: "Thêm project", job: "Thêm kinh nghiệm" }[pill] || "";
   $("pills").replaceChildren(...info.pills.map(([id, name]) => act(name, () => { pill = id; cvOpen = null; drawSheet(); $("cards").scrollTop = 0; }, !c && pill === id)));
   body.className = c ? "cv" : "wide";
-  if (c) { $("cards").replaceChildren(...cvEditor(c)); for (const r of $("cards").querySelectorAll(".pick")) if (opened.has(r.dataset.id)) r.querySelector("details").open = true; showPaper(); }
+  if (c) { $("cards").replaceChildren(...cvEditor(c)); for (const r of $("cards").querySelectorAll(".pick[data-id]")) if (opened.has(r.dataset.id)) r.querySelector("details").open = true; showPaper(); }
   else {
     $("aside").replaceChildren(); const rows = pill === "list" ? cvData.cvs.map(cvCard) : pill === "base" ? [baseForm()] : cvData.entries.filter(e => e.kind === pill).map(entryCard);
     $("cards").replaceChildren(...(rows.length ? rows : [el("div", "none", node("b", pill === "list" ? "Chưa có bản CV nào" : "Kho đang trống"), pill === "list" ? "Bấm Tạo CV ở đây, hoặc ở một tin trong Việc làm hay Ứng tuyển." : "Bấm nút ở góc trên để thêm mục đầu tiên.")]));

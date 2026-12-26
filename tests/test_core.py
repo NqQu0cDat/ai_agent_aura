@@ -597,6 +597,9 @@ class CvTests(Base):
         self.assertEqual((now["type"], now["summary"], now["skills"], now["advice"]["missing"]), ("ba", "Tóm tắt BA", ["SQL"], ["Power BI"]))
         page = cv.page(self.store, self.id)
         self.assertIn("SQL, Python", page)
+        self.assertNotIn("Figma", page)  # nhóm JD không cần thì ẩn, tích lại được
+        cv.change(self.store, {"action": "save", "id": self.id, "skip": ["lạ"]})
+        self.assertIn("Figma", cv.page(self.store, self.id))
         self.assertNotIn("Power BI", page)
         for bad in ("chữ", "[]", '{"type": "da"}', '{"type": "x", "projects": []}'):
             with self.assertRaises(cv.CvError):
