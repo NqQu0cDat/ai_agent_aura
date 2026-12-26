@@ -359,7 +359,7 @@ def _item(entry):
         head = f'<div class="row"><b class="up">{escape(entry["org"] or entry["name"])}</b>{period}</div>'
         head += f"<p><b>{escape(entry['name'])}</b></p>" if entry["org"] else ""
         return f'<div class="item"><div class="head">{head}</div><div class="line">{body}</div>{tools}</div>'
-    head = f'<div class="row"><b>{escape(entry["name"])}</b>{period}</div>'
+    head = f'<div class="row"><b class="up">{escape(entry["name"])}</b>{period}</div>'
     if entry["org"]:
         label = "<b>Position:</b> " if "—" in entry["org"] else ""  # "Data Analyst — Personal Project"
         head += f'<p class="line">{label}{escape(entry["org"])}</p>'
