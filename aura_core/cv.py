@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 TYPES = {"da": "Data Analyst", "ba": "Business Analyst"}
 KINDS = ("project", "job")
+COMPACT = 0.9  # chữ thường còn 9,9pt
 MAX_JD, MIN_JD, MAX_PICKED = 20_000, 80, 4
 LINES = ("contact", "education", "activities", "certs")
 SCHEMA = json.dumps({
@@ -117,7 +118,7 @@ def _find(rows, key):
 
 
 def _pick(data, wanted):
-    """Chỉ giữ mục và gạch đầu dòng còn đúng nguyên văn trong kho."""
+    """Chỉ giữ mục và gạch đầu dòng có trong kho."""
     if not isinstance(wanted, list):
         raise CvError("Yêu cầu không hợp lệ.")
     known, picked = {e["id"]: e for e in data["entries"]}, []
@@ -125,7 +126,8 @@ def _pick(data, wanted):
         entry = known.pop(item.get("id"), None) if isinstance(item, dict) and isinstance(item.get("id"), str) else None
         if entry:
             chosen = item.get("bullets") if isinstance(item.get("bullets"), list) else []
-            picked.append({"id": entry["id"], "bullets": [b for b in entry["bullets"] if b in chosen]})
+            chosen = {plain(b) for b in chosen if isinstance(b, str)}  # đổi chỗ in đậm trong kho không làm mất dòng đã chọn
+            picked.append({"id": entry["id"], "bullets": [b for b in entry["bullets"] if plain(b) in chosen]})
     return picked
 
 
@@ -190,6 +192,8 @@ def change(store, body):
             else:
                 cv.update({k: _text(body[k], 2000) for k in ("role", "summary") if k in body})
             cv["pick"] = _pick(data, body.get("pick", cv["pick"]))
+            if isinstance(body.get("compact"), bool):
+                cv["compact"] = body["compact"]
             if isinstance(body.get("skip"), list):
                 cv["skip"] = [s["group"] for s in data["base"]["skills"] if s["group"] in body["skip"]]
             _compose(data, cv)
@@ -211,9 +215,9 @@ def prompt(store, key):
     data = load(store)
     cv, base = _find(data["cvs"], key), data["base"]
     fields = ("id", "name", "org", "period", "tools")
-    kho = {"projects": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(e["bullets"]))}
+    kho = {"projects": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(map(plain, e["bullets"])))}
                         for e in data["entries"] if e["kind"] == "project"],
-           "kinh_nghiem": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(e["bullets"]))} for e in data["entries"] if e["kind"] == "job"],
+           "kinh_nghiem": [{**{k: e[k] for k in fields}, "bullets": dict(enumerate(map(plain, e["bullets"])))} for e in data["entries"] if e["kind"] == "job"],
            "ky_nang": [i for s in base["skills"] for i in s["items"]],
            "hoc_van": base["education"], "chung_chi": base["certs"], "hoat_dong": base["activities"]}
     jd = re.sub(r"</?\s*jd\s*>", "", cv["jd"], flags=re.I)
@@ -289,14 +293,30 @@ def set_error(store, key, text):
         _save(store, data)
 
 
-STYLE = """@page { size: A4; margin: 9mm 14mm; } * { box-sizing: border-box; }
-body { margin: 0; background: #fff; color: #111; font: 9.5pt/1.31 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
-main { width: 210mm; padding: 9mm 14mm; } a { color: inherit; text-decoration: none; }
-h1 { margin: 0; font-size: 19pt; line-height: 1.15; } .role { margin: 1mm 0 0; font-size: 12pt; color: #1f5f4a; font-weight: 700; } .contact { margin: 1.5mm 0 0; font-size: 9.4pt; color: #333; display: flex; flex-wrap: wrap; gap: 0 4.5mm; }
-h2 { margin: 2.8mm 0 1.1mm; padding-bottom: .8mm; border-bottom: .35mm solid #1f5f4a; font-size: 10.6pt; letter-spacing: .04em; text-transform: uppercase; color: #1f5f4a; break-after: avoid; }
-p { margin: 0; } ul { margin: .8mm 0 0; padding-left: 4.6mm; } li { margin: .3mm 0; break-inside: avoid; } .item { margin-top: 1.5mm; } h2 + .item { margin-top: 0; }
-.row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; color: #333; }
+# Theo đúng mẫu CV người dùng gửi: Times 11pt, một cột, lề 10mm, tiêu đề in hoa có gạch chân.
+STYLE = """@page { size: A4; margin: 11.2mm 10mm; } * { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: #000; font: 11pt/14.5pt "Times New Roman", "Liberation Serif", Times, serif; overflow-wrap: break-word; }
+main { width: 210mm; padding: 11.2mm 10mm; } a { color: inherit; text-decoration: underline; } p, h1, h2, ul { margin: 0; }
+header { text-align: center; } h1 { font-size: 18pt; line-height: 21.6pt; } .role { margin: 2.7pt 0 2.3pt; font-size: 13pt; line-height: 16.9pt; } .contact { margin-bottom: 1.2pt; } i { font-style: normal; padding: 0 3pt; }
+h2 { margin: 8pt 0 3.3pt; padding-bottom: 1.3pt; border-bottom: .75pt solid #000; font-size: 12.5pt; line-height: 16.25pt; text-transform: uppercase; break-after: avoid; }
+ul { padding-left: 3.95mm; } li { break-inside: avoid; } .item + .item { margin-top: 4.3pt; } .line { margin-top: 1.4pt; }
+.row { display: flex; justify-content: space-between; gap: 6mm; break-after: avoid; } .row span { white-space: nowrap; text-transform: uppercase; } .up { text-transform: uppercase; }
+.skill { display: grid; grid-template-columns: 135pt 1fr; margin-top: 1.4pt; }
 @media print { main { width: auto; padding: 0; } }"""
+
+
+def _style(compact):
+    """Bản thu gọn giữ nguyên bố cục, chỉ giảm mọi cỡ chữ và khoảng cách theo cùng một tỉ lệ."""
+    return re.sub(r"([\d.]+)pt", lambda m: f"{float(m[1]) * COMPACT:.2f}pt", STYLE) if compact else STYLE
+
+
+def plain(text):
+    """Bỏ dấu ** dùng để in đậm trong gạch đầu dòng."""
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+
+
+def _bold(text):
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(text))
 
 
 def _linked(text):
@@ -312,18 +332,41 @@ def _linked(text):
     return "".join(out)
 
 
+def _date_row(text, tag="p"):
+    """"Tên | 2026": phần sau dấu | nằm sát lề phải. Trả về None nếu dòng không có dạng này."""
+    left, _, right = text.rpartition(" | ")
+    if not left or " | " in left or not re.search(r"\d{4}$", right):
+        return None
+    return f'<div class="row"><{tag}>{_linked(left)}</{tag}><span>{escape(right)}</span></div>'
+
+
 def _row(text):
-    left, _, right = text.partition(" | ")
-    return f'<div class="row"><p>{_linked(left)}</p>' + (f"<span>{escape(right)}</span>" if right else "") + "</div>"
+    """Một dòng ở Học vấn hay Hoạt động: dòng có ngày in đậm; "Nhãn: chữ | Nhãn: chữ" thì in đậm nhãn."""
+    if _date_row(text):
+        return _date_row(text, "b")
+    parts = text.split(" | ")
+    if len(parts) > 1:
+        parts = [re.sub(r"^([^:<]+:)", r"<b>\1</b>", _linked(p)) for p in parts]
+        return f'<p class="line">{"<i> | </i>".join(parts)}</p>'
+    return f'<p class="line">{_linked(text)}</p>'
 
 
 def _item(entry):
-    # Tên và nơi làm chung một dòng để CV gọn trong một trang.
-    name = f"<b>{escape(entry['name'])}</b>" + (f", <i>{escape(entry['org'])}</i>" if entry["org"] else "")
-    head = f'<div class="row"><p>{name}</p>' + (f"<span>{escape(entry['period'])}</span>" if entry["period"] else "") + "</div>"
-    body = "<ul>" + "".join(f"<li>{escape(b)}</li>" for b in entry["bullets"]) + "</ul>" if entry["bullets"] else ""
-    foot = " · ".join(x for x in (f"<b>Tools:</b> {escape(entry['tools'])}" if entry["tools"] else "", _linked(entry["link"])) if x)
-    return f'<div class="item">{head}{body}' + (f"<p>{foot}</p>" if foot else "") + "</div>"
+    period = f"<span>{escape(entry['period'])}</span>" if entry["period"] else ""
+    body = "<ul>" + "".join(f"<li>{_bold(b)}</li>" for b in entry["bullets"]) + "</ul>" if entry["bullets"] else ""
+    tools = f'<p class="line"><b>Technologies:</b> {escape(entry["tools"])}</p>' if entry["tools"] else ""
+    if entry["kind"] == "job":
+        head = f'<div class="row"><b class="up">{escape(entry["org"] or entry["name"])}</b>{period}</div>'
+        head += f"<p><b>{escape(entry['name'])}</b></p>" if entry["org"] else ""
+        return f'<div class="item">{head}<div class="line">{body}</div>{tools}</div>'
+    head = f'<div class="row"><b>{escape(entry["name"])}</b>{period}</div>'
+    if entry["org"]:
+        label = "<b>Position:</b> " if "—" in entry["org"] else ""  # "Data Analyst — Personal Project"
+        head += f'<p class="line">{label}{escape(entry["org"])}</p>'
+    if entry["link"]:
+        label = "Repository" if "github.com/" in entry["link"] else "Link"
+        head += f'<p class="line"><b>{label}:</b> {_linked(entry["link"])}</p>'
+    return f'<div class="item">{head}<div class="line">{body}</div>{tools}</div>'
 
 
 def page(store, key):
@@ -333,19 +376,21 @@ def page(store, key):
         return None
     base, entries = cv["content"]["base"], cv["content"]["entries"]
     first = {s: i for i, s in enumerate(cv["skills"])}
-    skills = [f"<p><b>{escape(s['group'])}{':' if s['group'] else ''}</b> "
-              + escape(", ".join(sorted(s["items"], key=lambda i: first.get(i, len(first))))) + "</p>" 
+    skills = [f"<div class=\"skill\"><b>{escape(s['group'])}</b><span>"
+              + escape(", ".join(sorted(s["items"], key=lambda i: first.get(i, len(first))))) + "</span></div>"
               for s in sorted((s for s in base["skills"] if s["group"] not in cv.get("skip", [])), key=lambda s: min(first.get(i, len(first)) for i in s["items"]))]
     parts = [("Summary", f"<p>{escape(cv['summary'])}</p>" if cv["summary"] else ""),
-             ("Experience", "".join(_item(e) for e in entries if e["kind"] == "job")),
-             ("Projects", "".join(_item(e) for e in entries if e["kind"] == "project")),
              ("Skills", "".join(skills)),
+             ("Projects", "".join(_item(e) for e in entries if e["kind"] == "project")),
+             ("Work experience", "".join(_item(e) for e in entries if e["kind"] == "job")),
              ("Education", "".join(map(_row, base["education"]))),
-             ("Activities", "".join(map(_row, base["activities"]))),
-             ("Certifications", "<p>" + " · ".join(_linked(c.replace(" | ", ", ")) for c in base["certs"]) + "</p>" if base["certs"] else "")]
+             ("Certifications", "".join(_date_row(c) or f"<p>{_linked(c)}</p>" for c in base["certs"])),
+             ("Activities", "".join(map(_row, base["activities"])))]
+    webs = [c for c in base["contact"] if _web(c)]
+    contact = "".join(f'<p class="contact">{"<i> | </i>".join(map(_linked, row))}</p>'
+                      for row in ([c for c in base["contact"] if c not in webs], webs) if row)
     sections = "".join(f"<section><h2>{name}</h2>{html}</section>" for name, html in parts if html)
     title = escape("CV " + base["name"] + (" - " + cv["company"] if cv["company"] else ""))
     role = escape(cv.get("role") or base[f"title_{cv['type']}"] or TYPES[cv["type"]])
-    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title><style>{STYLE}</style></head>'
-            f'<body><main><h1>{escape(base["name"])}</h1><p class="role">{role}</p>'
-            f'<p class="contact">{" ".join(f"<span>{_linked(c)}</span>" for c in base["contact"])}</p>{sections}</main></body></html>')
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title><style>{_style(cv.get("compact"))}</style></head>'
+            f'<body><main><header><h1>{escape(base["name"])}</h1><p class="role">{role}</p>{contact}</header>{sections}</main></body></html>')

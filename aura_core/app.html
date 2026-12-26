@@ -178,7 +178,7 @@ form textarea:focus-visible { outline:none; }
 <dialog id="zoom" aria-label="Xem ảnh"><img alt="Ảnh cỡ lớn"></dialog>
 <dialog id="pickSites" aria-labelledby="pickTitle"><form method="dialog"><h2 id="pickTitle">Tìm việc ở đâu?</h2><p>Aura chỉ tìm trong các trang bạn tích, và nhớ lựa chọn này cho lần sau.</p><div id="siteList"></div><label id="siteWide"><input type="checkbox" value="tim-rong"><b>Tìm rộng trên mạng</b><small>Tìm thêm ở trang của công ty, trường học và trang việc làm khác. Tốn hạn mức hơn, tin đều chưa xác minh.</small></label><p id="siteNote"></p><div class="acts"><button type="button" id="siteAll"></button><span></span><button value="cancel" formnovalidate>Để sau</button><button type="button" id="siteGo" class="solid">Bắt đầu tìm</button></div></form></dialog>
 <dialog id="newCv" class="ask" aria-labelledby="newCvTitle"><form><h2 id="newCvTitle">Tạo CV cho một tin</h2><p class="err" role="status"></p><div class="two"><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label></div><label>JD của tin<textarea name="jd" rows="11" maxlength="20000" placeholder="Dán phần mô tả công việc và yêu cầu ở đây"></textarea></label><p>Phân tích JD tốn một lượt hạn mức gói Pro. JD và nội dung kho được gửi cho Claude, trừ tên và cách liên hệ của bạn.</p><div class="acts"><button type="button" class="cancel">Để sau</button><span></span><button value="self">Tự chọn project</button><button value="ask" class="solid">Phân tích JD</button></div></form></dialog>
-<dialog id="editEntry" class="ask" aria-labelledby="entryTitle"><form><h2 id="entryTitle"></h2><p class="err" role="status"></p><div class="two"><label>Loại<select name="kind"><option value="project">Project</option><option value="job">Kinh nghiệm làm việc</option></select></label><label>Thời gian<input name="period" placeholder="May 2026 – Aug 2026"></label></div><label>Tên project hoặc chức danh<input name="name" required></label><label>Vai trò hoặc công ty<input name="org"></label><label>Công cụ<input name="tools" placeholder="Python, SQL, Power BI"></label><label>Link<input name="link" type="url" placeholder="Không bắt buộc"></label><label>Gạch đầu dòng, mỗi dòng một ý<textarea name="bullets" rows="7"></textarea></label><label>Việc cần bổ sung (chỉ bạn thấy)<input name="check"></label><div class="acts"><button type="button" class="drop">Xóa</button><span></span><button type="button" class="cancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
+<dialog id="editEntry" class="ask" aria-labelledby="entryTitle"><form><h2 id="entryTitle"></h2><p class="err" role="status"></p><div class="two"><label>Loại<select name="kind"><option value="project">Project</option><option value="job">Kinh nghiệm làm việc</option></select></label><label>Thời gian<input name="period" placeholder="May 2026 – Aug 2026"></label></div><label>Tên project hoặc chức danh<input name="name" required></label><label>Vai trò hoặc công ty<input name="org" placeholder="Data Analyst — Personal Project"></label><label>Công cụ<input name="tools" placeholder="Python, SQL, Power BI"></label><label>Link<input name="link" type="url" placeholder="Không bắt buộc"></label><label>Gạch đầu dòng, mỗi dòng một ý. Đặt **chữ** để in đậm<textarea name="bullets" rows="7"></textarea></label><label>Việc cần bổ sung (chỉ bạn thấy)<input name="check"></label><div class="acts"><button type="button" class="drop">Xóa</button><span></span><button type="button" class="cancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
 <dialog id="editApp" class="ask" aria-labelledby="editTitle"><form><h2 id="editTitle"></h2><p id="editNote" class="err" role="status"></p><label>Vị trí<input name="title" maxlength="300" required></label><label>Công ty<input name="company" maxlength="300"></label><label>Link tin tuyển dụng<input name="link" type="url" maxlength="1000" placeholder="Không bắt buộc"></label><div class="two"><label>Trạng thái<select name="stage"></select></label><label>Ngày nộp<input name="day" type="date"></label></div><label>Lịch hẹn sắp tới<input name="next" type="datetime-local"><small>Aura nhắc trước 1 ngày và 1 giờ, qua Telegram và thông báo trên Mac.</small></label><label>Ghi chú<textarea name="note" rows="4" maxlength="4000" placeholder="Người liên hệ, bản CV đã gửi, mức lương trao đổi…"></textarea></label><div class="acts"><button type="button" id="editDrop" class="drop">Bỏ khỏi danh sách</button><span></span><button type="button" id="editCancel">Để sau</button><button class="solid">Lưu</button></div></form></dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><header><div><h2 id="sheetTitle"></h2><p id="sheetInfo"></p></div><button id="sheetRun" class="solid"></button><button id="shut" aria-label="Đóng">✕</button></header><div id="pills" class="pills"></div><div id="sheetNote" role="status"></div><div id="sheetBody"><div id="cards"></div><div id="aside"></div></div></dialog>
 </div>
@@ -835,6 +835,7 @@ $("siteGo").addEventListener("click", async () => {
 });
 // CV: kho project và các bản CV chỉnh theo JD. Bản xem trước là trang /cv/<mã> trong khung, không có mã chạy bên trong.
 let cvData = { base: {}, entries: [], cvs: [] }, cvOpen = null, cvTimer = 0, cvAsk = {}, entryEditing = null;
+const strong = text => text.split(/\*\*(.+?)\*\*/).map((t, i) => i % 2 ? node("b", t) : t);  // **chữ** trong gạch đầu dòng là in đậm
 const cvNow = () => cvData.cvs.find(c => c.id === cvOpen);
 const cvButton = (key, title, company) => act(finds.cvs[key] ? "Xem CV" : "Tạo CV", async () => { cvOpen = finds.cvs[key] || null; openSheet("cvs"); await loadCvs(); if (!cvOpen) newCv({ key, title, company }); });
 async function loadCvs(redraw = true) {
@@ -897,7 +898,7 @@ function cvCard(c) {
 function entryCard(e) {
   const body = el("div", "in", node("h4", e.name), el("div", "sub", [e.org, e.period, e.tools].filter(Boolean).join(" · ")));
   if (e.check) body.append(el("div", "tags", el("span", "warn", "Cần bổ sung: " + e.check)));
-  if (e.bullets.length) body.append(el("div", "memo", e.bullets.map(b => "• " + b).join("\n")));
+  if (e.bullets.length) body.append(el("div", "memo", ...e.bullets.flatMap((b, i) => [(i ? "\n" : "") + "• ", ...strong(b)])));
   const acts = el("div", "acts", act("Sửa", () => editEntry(e))); if (e.link) acts.prepend(link(e.link, "Mở link"));
   body.append(acts); return el("article", "card", body);
 }
@@ -921,7 +922,7 @@ function pickRow(c, e) {
   if (advice) label.append(node("small", advice.score + " điểm"));
   const up = act("↑", () => { const above = row.previousElementSibling; if (above?.classList.contains("pick")) { above.before(row); saveCv(); up.focus(); } }); up.className = "up"; up.title = "Đưa lên trên"; up.setAttribute("aria-label", "Đưa " + e.name + " lên trên"); up.disabled = c.busy;
   label.append(up); row.append(label); if (advice?.reason) row.append(el("div", "why", node("small", advice.reason)));
-  if (e.bullets.length) row.append(node("details", node("summary", e.bullets.length + " gạch đầu dòng"), ...e.bullets.map(text => { const b = node("input"); b.type = "checkbox"; b.value = text; b.checked = chosen ? chosen.bullets.includes(text) : true; b.disabled = c.busy; b.addEventListener("change", () => saveCv()); return node("label", b, node("span", text)); })));
+  if (e.bullets.length) row.append(node("details", node("summary", e.bullets.length + " gạch đầu dòng"), ...e.bullets.map(text => { const b = node("input"); b.type = "checkbox"; b.value = text; b.checked = chosen ? chosen.bullets.some(x => x.replaceAll("**", "") === text.replaceAll("**", "")) : true; b.disabled = c.busy; b.addEventListener("change", () => saveCv()); return node("label", b, node("span", ...strong(text))); })));
   return row;
 }
 function cvEditor(c) {
@@ -936,6 +937,8 @@ function cvEditor(c) {
   const type = (id, name) => { const b = act(name, () => saveCv({ type: id }, true), c.type === id); b.disabled = c.busy; return b; }, sum = node("textarea"); sum.rows = 5; sum.value = c.summary; sum.disabled = c.busy; sum.setAttribute("aria-label", "Giới thiệu"); sum.addEventListener("change", () => saveCv({ summary: sum.value }));
   const role = node("input"); role.value = c.role || cvData.base["title_" + c.type]; role.disabled = c.busy; role.addEventListener("change", () => saveCv({ role: role.value }));
   const groups = (cvData.base.skills || []).map(s => { const b = node("input"); b.type = "checkbox"; b.value = s.group; b.checked = !(c.skip || []).includes(s.group); b.disabled = c.busy; b.addEventListener("change", () => saveCv({ skip: [...skills.querySelectorAll("input")].filter(x => !x.checked).map(x => x.value) })); return el("div", "pick", node("label", b, node("b", s.group || s.items.join(", ")))); }), skills = el("div", "box groups", node("h3", "Nhóm kỹ năng"), ...groups);
+  const small = node("input"); small.type = "checkbox"; small.checked = !!c.compact; small.disabled = c.busy; small.addEventListener("change", () => saveCv({ compact: small.checked }));
+  out.push(el("div", "box", el("div", "pick", node("label", small, node("b", "Thu nhỏ chữ cho gọn")), el("div", "why", node("small", "Giữ nguyên bố cục, chữ từ 11pt còn 9,9pt.")))));
   out.push(el("div", "box", node("h3", "Project"), ...rows("project")), el("div", "box", node("h3", "Kinh nghiệm"), ...rows("job")), skills, el("div", "box", node("label", "Chức danh dưới tên", role), node("label", "Giới thiệu", sum), node("p", "Lấy lại chức danh và giới thiệu mẫu:"), el("div", "acts", type("da", "Data Analyst"), type("ba", "Business Analyst"))));
   return out;
 }
@@ -947,10 +950,10 @@ function showPaper() {
     const note = node("p"); note.id = "fit"; $("aside").replaceChildren(note, paper);
     frame.addEventListener("load", () => {
       const main = frame.contentDocument?.querySelector("main"); if (!main) return;
-      // Khổ A4 trừ lề 9mm trên dưới; 1mm là 96/25.4 điểm ảnh.
-      const mm = 96 / 25.4, pages = (main.scrollHeight - 18 * mm) / (279 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
+      // Khổ A4 trừ lề 11,2mm trên dưới; 1mm là 96/25.4 điểm ảnh.
+      const mm = 96 / 25.4, pages = (main.scrollHeight - 22.4 * mm) / (274.6 * mm), k = paper.clientWidth / 794, tall = Math.max(main.scrollHeight, 297 * mm);
       frame.style.height = tall + "px"; frame.style.transform = "scale(" + k + ")"; paper.style.height = tall * k + "px";
-      note.className = pages > 1 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang. Với vị trí Intern hay Junior nên gọn trong 1 trang, bạn bỏ bớt vài dòng nhé." : "Vừa 1 trang A4.";
+      note.className = pages > 1 ? "hot" : ""; note.textContent = pages > 1 ? "Dài khoảng " + pages.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " trang. Muốn gọn trong 1 trang thì bạn bỏ bớt vài dòng nhé." : "Vừa 1 trang A4.";
     });
   }
   paper.querySelector("iframe").src = "/cv/" + c.id + "?" + c.updated;

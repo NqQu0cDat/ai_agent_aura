@@ -554,6 +554,7 @@ class CvTests(Base):
         page = cv.page(self.store, self.id)
         self.assertIn("Tên &lt;b&gt;Riêng&lt;/b&gt;", page)
         self.assertIn("<li>hai &lt;i&gt;</li><li>ba</li>", page)
+        self.assertIn('<b>Bachelor</b><span>2026</span>', page)
         self.assertIn("Tóm tắt BA", page)
         self.assertIn('<a href="mailto:toi@example.com">', page)
         self.assertNotIn("năm", page)
@@ -570,6 +571,17 @@ class CvTests(Base):
         self.assertEqual(cv.by_job(self.store), {"k": self.id})
         cv.change(self.store, {"action": "remove", "id": self.id})
         self.assertIsNone(cv.page(self.store, self.id))
+
+    def test_bold_and_compact(self):
+        cv.change(self.store, {"action": "save", "id": self.id, "pick": [{"id": self.p2, "bullets": ["bốn"]}], "compact": True})
+        self.assertIn("font: 9.90pt/13.05pt", cv.page(self.store, self.id))
+        # In đậm thêm trong kho không làm mất dòng đã chọn, và chỉ ** được đổi thành thẻ.
+        cv.change(self.store, {"action": "entry", "id": self.p2, "kind": "project", "name": "P2", "org": "DA — Personal", "bullets": ["**bốn**"], "link": "https://github.com/a/b"})
+        cv.change(self.store, {"action": "save", "id": self.id, "pick": [{"id": self.p2, "bullets": ["bốn"]}], "compact": False})
+        page = cv.page(self.store, self.id)
+        for part in ("font: 11pt/14.5pt", "<li><b>bốn</b></li>", "<b>Position:</b> DA — Personal", "<b>Repository:</b>"):
+            self.assertIn(part, page)
+        self.assertNotIn("**", cv.prompt(self.store, self.id))
 
     def test_bad_changes(self):
         before = cv.load(self.store)
