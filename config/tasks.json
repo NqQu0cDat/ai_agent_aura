@@ -38,7 +38,7 @@
     {
       "id": "san-sale",
       "name": "Kiểm tra giá săn sale",
-      "enabled": false,
+      "enabled": true,
       "type": "command",
       "command": ["{python}", ".claude/skills/san-sale/scripts/sansale.py", "kiem-tra"],
       "schedule": {

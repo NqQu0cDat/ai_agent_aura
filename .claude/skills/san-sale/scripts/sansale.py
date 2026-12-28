@@ -186,7 +186,7 @@ def lenh_kiem_tra(a):
         if can_ghi_tay(m):
             cuoi = db.execute("SELECT max(luc) FROM gia WHERE id=?", (m["id"],)).fetchone()[0] or 0
             cho = m.get("nhac_ngay", NHAC_MAC_DINH) * 86400
-            if cho and luc - max(cuoi, tt["nhac_luc"]) >= cho:
+            if cho and not m.get("mau") and luc - max(cuoi, tt["nhac_luc"]) >= cho:
                 nhac.append("- %s%s (mã %s) %s" % (
                     "[MẪU] " if m.get("mau") else "", m["ten"], m["id"], m.get("link", "")))
                 db.execute("UPDATE trang_thai SET nhac_luc=? WHERE id=?", (luc, m["id"]))
@@ -208,7 +208,7 @@ def lenh_kiem_tra(a):
             lan = tt["loi"] + 1
             db.execute("UPDATE trang_thai SET loi=?, loi_cuoi=? WHERE id=?", (lan, str(e), m["id"]))
             print("%s: %s" % (m["id"], e), file=sys.stderr)
-            if lan == LOI_LIEN_TIEP:
+            if lan == LOI_LIEN_TIEP and not m.get("mau"):   # mục mẫu không làm phiền bằng lời nhắc hay lỗi
                 tin.append("⚠️ %s: chưa lấy được giá %d lần liền. %s." % (m["ten"], lan, e))
         else:
             db.execute("UPDATE trang_thai SET loi=0, loi_cuoi=NULL WHERE id=?", (m["id"],))
