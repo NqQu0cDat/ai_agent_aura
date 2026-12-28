@@ -65,6 +65,7 @@ python3 -m unittest discover -s .claude/skills/san-sale/tests
 Mỗi lần chỉnh sửa thêm một dòng, mới nhất ở trên.
 
 ### 2026-12-28
+- Săn sale: khi tìm vé xe, ưu tiên trang Vexere của cả thành phố.
 - Thêm README.
 - Săn sale: tìm vé xe và vé máy bay theo tuyến và ngày.
 - Săn sale: tìm sản phẩm ở nhiều nơi bán, tự đọc giá ở FPT Shop, Tiki, Hoàng Hà Mobile, Điện Máy Xanh và Hasaki.
