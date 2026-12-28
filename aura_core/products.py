@@ -116,6 +116,8 @@ def finish(store, answer, read=None):
                 item["problem"] = row["loi"]
             else:
                 item.update(price=row["gia"], read=True, stock=row.get("con_hang"), name=row.get("ten") or item["name"])
+                if "giá" in item["note"].lower():  # lời ghi về giá trong kết quả tìm kiếm không còn đúng nữa
+                    item["note"] = ""
     # Giá đã đọc ở trang đứng trước, rồi giá theo kết quả tìm kiếm; hết hàng xuống cuối.
     items.sort(key=lambda i: (i["stock"] is False, not i["read"], i["price"] is None, i["price"] or 0))
     data = load(store)

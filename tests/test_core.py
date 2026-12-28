@@ -820,13 +820,14 @@ class ProductTests(Base):
         self.assertEqual(products.prompt(self.store).count("</mon>"), 1)
         self.assertEqual(products.load(self.store)["target"], 6000000)
         a, b, c, d = "https://tiki.vn/a", "https://www.fptshop.com.vn/b", "https://shopee.vn/c", "https://hasaki.vn/d"
-        row = lambda link, price=None: {"name": "X5", "shop": "S", "link": link, "price": price}
+        row = lambda link, price=None: {"name": "X5", "shop": "S", "link": link, "price": price, "note": "Giá có thể đã cũ"}
         items = self.finish([row(c, 100), row(a), row(b, 9), row(d, 7000000), row(a), row("javascript:x"), row("http://tiki.vn/e")],
                             {a: {"gia": 5900000, "ten": "Tai nghe X5", "con_hang": True},
                              b: {"gia": 5000000, "ten": "", "con_hang": False}, d: {"loi": "Nguồn từ chối"}})
         self.assertEqual([(i["link"], i["price"], i["read"]) for i in items],
                          [(a, 5900000, True), (d, 7000000, False), (c, None, False), (b, 5000000, True)])
         self.assertEqual((items[0]["shop"], items[0]["name"], items[3]["name"]), ("Tiki", "Tai nghe X5", "X5"))
+        self.assertEqual([bool(i["note"]) for i in items], [False, True, True, False])
         for _ in range(2):  # theo dõi lại không tạo mục trùng
             products.track(self.store, [a, c, "https://evil.com/"], self.deals)
         rows = {i["link"]: i for i in finds.deals(self.deals)["items"]}
