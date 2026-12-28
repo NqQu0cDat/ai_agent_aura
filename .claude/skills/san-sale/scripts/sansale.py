@@ -317,16 +317,24 @@ def lenh_lich_su(a):
 
 
 def lenh_xem(a):
-    """Đọc giá ngay ở vài trang shop, không lưu gì. In JSON theo đúng thứ tự link."""
+    """Đọc giá ngay ở vài trang cho phép, không lưu gì. In JSON theo đúng thứ tự link."""
     kq = []
     for link in a.link:
         try:
-            if ng.kiem_tra_trang(link) not in ng.SHOP:
-                raise ng.LoiNguon("Lệnh này chỉ dành cho trang sản phẩm của shop")
             kq.append(ng.lay_trang({"link": link}))
         except ng.LoiNguon as e:
             kq.append({"loi": str(e)})
     print(json.dumps(kq, ensure_ascii=False))
+
+
+def lenh_xem_bay(a):
+    """Giá lưu sẵn của một chặng bay, không lưu gì. In JSON; chưa có khóa thì in {"thieu_khoa": true}."""
+    try:
+        print(json.dumps(ng.lay_may_bay({"di": a.di, "den": a.den, "ngay": a.ngay}), ensure_ascii=False))
+    except ng.ThieuKhoa:
+        print('{"thieu_khoa": true}')
+    except ng.LoiNguon as e:
+        print(json.dumps({"loi": str(e)}, ensure_ascii=False))
 
 
 def lenh_nguon(a):
@@ -375,9 +383,14 @@ def tao_lenh():
     c = s.add_parser("xoa", help="bỏ theo dõi")
     c.add_argument("id")
     c.set_defaults(f=lenh_xoa)
-    c = s.add_parser("xem", help="đọc giá ngay ở trang shop, không lưu")
+    c = s.add_parser("xem", help="đọc giá ngay ở trang cho phép, không lưu")
     c.add_argument("link", nargs="+")
     c.set_defaults(f=lenh_xem)
+    c = s.add_parser("xem-bay", help="xem giá lưu sẵn của một chặng bay, không lưu")
+    c.add_argument("di", type=doc_san_bay)
+    c.add_argument("den", type=doc_san_bay)
+    c.add_argument("ngay", type=doc_ngay)
+    c.set_defaults(f=lenh_xem_bay)
     c = s.add_parser("tien", help="đọc một số tiền, ví dụ 1tr2, in ra số đồng")
     c.add_argument("gia", type=doc_tien)
     c.set_defaults(f=lambda a: print(a.gia))

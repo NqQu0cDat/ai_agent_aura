@@ -837,6 +837,43 @@ class ProductTests(Base):
         with self.assertRaises(finds.FindError):
             products.track(self.store, ["https://evil.com/"], self.deals)
 
+    def test_tickets(self):
+        trip = {"kind": "bus", "from": "TP.HCM", "to": "Đà Lạt", "day": "2099-01-25", "price": "250k"}
+        for bad in ({"day": ""}, {"day": "2020-01-01"}, {"from": ""}, {"day": "25/1"}):
+            with self.assertRaises(finds.FindError, msg=str(bad)):
+                products.start(self.store, {**trip, **bad})
+        bus, other = "https://vexere.com/vi-VN/ve-xe-khach-tu-a-di-b.html", "https://www.redbus.vn/x"
+        row = lambda link, price=None, day="": {"name": "Xe", "shop": "S", "link": link, "price": price, "day": day}
+        products.start(self.store, trip)
+        self.assertIn("ngày 2099-01-25", products.prompt(self.store))
+        items = self.finish([row(other, 320000, "2099-02-01"), row(bus, 1, "2099-01-25"), row("https://tiki.vn/a", 5000, "mai")],
+                            {bus: {"gia": 199000}})
+        self.assertEqual([(i["shop"], i["price"], i["read"], i["day"]) for i in items],
+                         [("Vexere", 199000, True, ""), ("S", 5000, False, ""), ("S", 320000, False, "2099-02-01")])
+        for day in ("2099-01-25", "2099-01-25", "2099-01-26"):  # cùng trang tuyến, khác ngày là mục khác
+            products.start(self.store, {**trip, "day": day})
+            self.finish([row(bus), row(other)], {bus: {"gia": 199000}})
+            products.track(self.store, [bus, other], self.deals)
+        rows = [i for i in finds.deals(self.deals)["items"]]
+        self.assertEqual(sorted((i["type"], i["day"], i["price"]) for i in rows if i["type"] == "trang"),
+                         [("trang", "2099-01-25", 199000), ("trang", "2099-01-26", 199000)])
+        self.assertEqual(len(rows), 4)
+
+    def test_flights(self):
+        trip = {"kind": "flight", "from": "TP.HCM", "to": "Đà Lạt", "day": "2099-01-25", "price": "900k"}
+        answer = json.dumps({"items": [], "airports": ["sgn", "DLI"]})
+        products.start(self.store, trip)
+        products.finish(self.store, answer, look=lambda *a: '{"thieu_khoa": true}')
+        self.assertTrue(products.load(self.store)["need_key"])
+        asked = []
+        products.finish(self.store, answer, look=lambda *a: asked.append(a) or '{"gia": 850000, "link": "", "ghi_chu": "VJ"}')
+        self.assertEqual(asked, [("SGN", "DLI", "2099-01-25")])
+        link = products.load(self.store)["items"][0]["link"]
+        for _ in range(2):
+            products.track(self.store, [link], self.deals)
+        self.assertEqual([(i["type"], i["day"], i["price"], i["hit"]) for i in finds.deals(self.deals)["items"]],
+                         [("may_bay", "2099-01-25", 850000, True)])
+
     def test_bad_input(self):
         for body in ({}, {"query": "ab", "price": "1tr"}, {"query": "Tai nghe"}, {"query": "Tai nghe", "price": "--help"}):
             with self.assertRaises(finds.FindError, msg=str(body)):

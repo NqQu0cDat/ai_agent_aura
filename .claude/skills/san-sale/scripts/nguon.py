@@ -30,7 +30,8 @@ TU_CHOI = {
     "futabus.vn": "Trang Phương Trang có cơ chế chặn công cụ. Hãy dùng loại thu_cong.",
     "google.com": "Google Flights không có API công khai. Hãy bật Track prices để nhận email.",
 }
-DAU_HIEU_CHAN = ("cf-challenge", "challenge-platform", "g-recaptcha", "h-captcha", "px-captcha")
+DAU_HIEU_CHAN = ("cf-challenge", "challenge-platform", "g-recaptcha", "h-captcha", "px-captcha",
+                 "challenge validation")
 
 
 class LoiNguon(Exception):

@@ -773,23 +773,24 @@ function jobsAside() {
   const wall = finds.jobs.blocked.length ? [node("div", node("h3", "Trang không cho đọc"), node("p", finds.jobs.blocked.join(", ") + " chặn công cụ tự động ở lần tìm gần nhất. Tin ở đó lấy từ kết quả tìm kiếm, bạn hãy mở tin gốc để xem còn tuyển không."))] : [];
   return [...out, ...wall, goal];
 }
-const wanted = new Set(); let searchTimer = 0;
+const wanted = new Set(); let searchKind = "product"; let searchTimer = 0;
 function searchBox(s) {
   clearTimeout(searchTimer); if (s.busy) searchTimer = setTimeout(loadFinds, 2500);
-  const head = node("h3", (s.busy ? "Đang tìm: " : "Kết quả tìm: ") + s.query), box = el("div", "box found", head);
-  if (s.busy) { box.append(node("p", "Aura đang tìm trên web rồi đọc giá ở từng shop, thường mất 1 đến 3 phút. Bạn cứ làm việc khác.")); return box; }
+  const head = node("h3", (s.busy ? "Đang tìm: " : "Kết quả tìm: ") + s.query + (s.day ? ", ngày " + dayText(s.day) : "")), box = el("div", "box found", head);
+  if (s.busy) { box.append(node("p", "Aura đang tìm trên web rồi đọc giá ở những trang cho phép, thường mất 1 đến 3 phút. Bạn cứ làm việc khác.")); return box; }
   for (const i of s.items) {
     const tick = node("input"); tick.type = "checkbox"; tick.checked = wanted.has(i.link); tick.addEventListener("change", () => { tick.checked ? wanted.add(i.link) : wanted.delete(i.link); count(); });
-    const good = i.read && i.stock !== false && i.price <= s.target, state = i.stock === false ? "Hết hàng" : i.read ? "Vừa đọc trên trang" : i.price ? "Theo kết quả tìm, cần xem lại" : "Mở trang để xem giá";
+    const trip = s.kind === "bus" || s.kind === "flight", good = i.read && i.stock !== false && i.price <= s.target, state = i.stock === false ? "Hết hàng" : i.codes ? "Giá lưu sẵn, đúng ngày" : i.read ? trip ? "Thấp nhất cả tuyến" : "Vừa đọc trên trang" : i.price ? !trip ? "Theo kết quả tìm, cần xem lại" : i.day ? i.day === s.day ? "Giá đúng ngày, cần xem lại" : "Giá cho ngày " + dayText(i.day) : "Tham khảo, không rõ ngày" : "Mở trang để xem giá";
     const price = el("div", "price", i.price ? money(i.price) : "Chưa rõ giá", node("small", state)); if (good) price.classList.add("good");
     const go = link(i.link, "Mở trang"); go.setAttribute("aria-label", "Mở trang " + i.shop + ", " + i.name); price.append(go);
-    box.append(el("div", "offer", node("label", tick, node("div", node("b", i.shop), node("span", i.name), el("small", "", [i.note, good ? "Đạt giá mong muốn" : "", i.read ? "Aura tự xem lại được" : "Bạn tự ghi giá khi theo dõi"].filter(Boolean).join(" · ")))), price));
+    box.append(el("div", "offer", node("label", tick, node("div", node("b", i.shop), node("span", i.name), el("small", "", [i.note, good ? trip && !i.codes ? "Có thể đạt giá mong muốn" : "Đạt giá mong muốn" : "", i.read ? "Aura tự xem lại được" : "Bạn tự ghi giá khi theo dõi"].filter(Boolean).join(" · ")))), price));
   }
   if (s.error) box.append(node("p", s.error));
   const follow = act("", async () => { const links = [...wanted]; if (await change("/api/product", { action: "track", links })) { wanted.clear(); drawSheet(true); $("sheetNote").textContent = "Đã thêm vào danh sách theo dõi bên dưới."; } }); follow.className = "solid";
   const count = () => { const n = s.items.filter(i => wanted.has(i.link)).length; follow.disabled = !n; follow.textContent = n ? "Theo dõi " + n + " món" : "Tích món muốn theo dõi"; };
   count(); box.append(el("div", "acts", ...(s.items.length ? [follow] : []), act("Đóng kết quả", () => { wanted.clear(); change("/api/product", { action: "clear" }); })));
-  if (s.items.length) box.append(node("p", "Mong muốn " + money(s.target) + ". Giá chưa gồm voucher, flash sale và phí ship. Hãy mở trang kiểm tra trước khi mua."));
+  if (s.items.length) box.append(node("p", "Mong muốn " + money(s.target) + (s.kind === "bus" || s.kind === "flight" ? ". Giá vé đổi theo ngày và số chỗ còn lại. Hãy mở trang, chọn đúng ngày đi rồi xem giá trước khi mua." : ". Giá chưa gồm voucher, flash sale và phí ship. Hãy mở trang kiểm tra trước khi mua.")));
+  if (s.need_key) box.append(node("p", "Muốn Aura tự theo dõi giá máy bay đúng ngày thì cần khóa Travelpayouts trên máy này."));
   return box;
 }
 function dealsAside() {
@@ -797,13 +798,17 @@ function dealsAside() {
   const type = node("select", ...[["trang", "Vé xe (Vexere)"], ["may_bay", "Vé máy bay"], ["thu_cong", "Món tự ghi giá"]].map(([v, t]) => { const o = node("option", t); o.value = v; return o; }));
   type.name = "type"; type.setAttribute("aria-label", "Loại");
   const url = input("link", "Link trang"), from = input("from", "Sân bay đi (SGN)"), to = input("to", "Sân bay đến (HAN)"), day = input("day", "Ngày, 2027-01-20"), hint = node("p"), save = node("button", "Theo dõi"); save.className = "solid";
-  const form = node("form", node("h3", "Theo dõi mục mới"), type, input("name", "Tên, ví dụ Xe đi Đà Lạt"), url, from, to, day, input("price", "Mua khi dưới, ví dụ 200k"), save, hint);
+  const form = node("form", node("h3", "Thêm bằng link hoặc tên"), type, input("name", "Tên, ví dụ Xe đi Đà Lạt"), url, from, to, day, input("price", "Mua khi dưới, ví dụ 200k"), save, hint);
   const fit = () => { const fly = type.value === "may_bay"; url.hidden = fly; from.hidden = to.hidden = day.hidden = !fly; hint.textContent = { trang: "Aura tự xem giá trên trang tuyến của Vexere.", may_bay: "Cần khóa Travelpayouts thì Aura mới tự xem được giá.", thu_cong: "Shopee không cho công cụ tự đọc giá, nên bạn tự ghi giá; Aura lưu lịch sử và so với mục tiêu." }[type.value]; };
   hint.style.marginTop = "8px"; type.addEventListener("change", fit); fit();
   form.addEventListener("submit", async e => { e.preventDefault(); if (await change("/api/deal", { action: "add", ...Object.fromEntries(new FormData(form)), ...(type.value === "may_bay" ? { link: "" } : { from: "", to: "", day: "" }) })) $("aside").replaceChildren(...dealsAside()); });
-  const what = input("query", "Tên món, hãng, mẫu"), find = node("button", finds.deals.search?.busy ? "Đang tìm…" : "Tìm và so giá"); find.className = "solid"; find.disabled = !!finds.deals.search?.busy;
-  const search = node("form", node("h3", "Tìm món trên các sàn"), what, input("price", "Mua khi dưới, ví dụ 5tr5"), find, node("p", "Mỗi lần tìm tốn một lượt hạn mức. Xem lại giá sau đó thì không tốn."));
+  const kind = node("select", ...[["product", "Sản phẩm"], ["bus", "Vé xe"], ["flight", "Vé máy bay"]].map(([v, t]) => { const o = node("option", t); o.value = v; return o; })); kind.name = "kind"; kind.setAttribute("aria-label", "Tìm gì"); kind.value = searchKind;
+  const start = input("from", "Nơi đi, ví dụ TP.HCM"), end = input("to", "Nơi đến, ví dụ Đà Lạt"), when = input("day", "Ngày đi"), limit = input("price", ""); when.type = "date"; when.min = new Date().toLocaleDateString("sv");
+  const what = input("query", "Tên món, hãng, mẫu"), find = node("button", finds.deals.search?.busy ? "Đang tìm…" : "Tìm"); find.className = "solid"; find.disabled = !!finds.deals.search?.busy;
+  const search = node("form", node("h3", "Tìm và so giá"), kind, what, start, end, when, limit, find, node("p", "Mỗi lần tìm tốn một lượt hạn mức. Xem lại giá sau đó thì không tốn."));
   search.lastChild.style.marginTop = "8px";
+  const shape = () => { const trip = kind.value !== "product"; searchKind = kind.value; what.hidden = trip; start.hidden = end.hidden = when.hidden = !trip; limit.placeholder = "Mua khi dưới, ví dụ " + { product: "5tr5", bus: "300k", flight: "900k" }[kind.value]; limit.setAttribute("aria-label", limit.placeholder); };
+  kind.addEventListener("change", shape); shape();
   search.addEventListener("submit", async e => { e.preventDefault(); find.disabled = true; wanted.clear(); if (await change("/api/product", { action: "search", ...Object.fromEntries(new FormData(search)) })) { pill = "all"; drawSheet(); $("cards").scrollTop = 0; } else find.disabled = false; });
   return [search, form];
 }
