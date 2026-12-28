@@ -5,7 +5,7 @@ description: Theo dõi giá vé xe, vé máy bay, sản phẩm Shopee và báo k
 
 # Săn sale
 
-Trong khung chat của Aura bạn không chạy được lệnh: hướng dẫn người dùng mở Săn sale trong app để thêm mục, ghi giá hay bỏ theo dõi.
+Trong khung chat của Aura bạn không chạy được lệnh: hướng dẫn người dùng mở Săn sale trong app để tìm món trên các sàn, thêm mục, ghi giá hay bỏ theo dõi.
 
 Ở nơi chạy được lệnh, chạy từ thư mục gốc của Aura: `python3 .claude/skills/san-sale/scripts/sansale.py <lệnh>`
 
@@ -19,6 +19,7 @@ Trong khung chat của Aura bạn không chạy được lệnh: hướng dẫn 
 | Thêm tuyến Vexere | `them trang sg-dalat --ten "Sài Gòn đi Đà Lạt" --muc-tieu 200k --link <link tuyến>` |
 | Thêm Shopee | `them shopee tai-nghe --ten "Tai nghe" --muc-tieu 300k --link <link đầy đủ>` |
 | Thêm mục xem bằng mắt | `them thu_cong futa-dalat --ten "Phương Trang đi Đà Lạt" --muc-tieu 280k` |
+| Thêm trang sản phẩm của FPT Shop, Tiki, Hoàng Hà, Điện Máy Xanh, Hasaki | `them trang tai-nghe-fpt --ten "Tai nghe" --muc-tieu 6tr --link <link sản phẩm>` |
 | Bỏ theo dõi | `xoa <mã>` |
 
 ## Quy tắc

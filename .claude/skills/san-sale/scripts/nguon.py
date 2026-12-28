@@ -20,7 +20,10 @@ from html.parser import HTMLParser
 
 USER_AGENT = "AuraSanSale/0.1 (personal price watcher)"
 TONG_GIAY = 180   # thời gian tối đa cho một lần tải
-TRANG_CHO_PHEP = {"vexere.com"}
+# Shop đã đọc điều khoản và robots.txt ngày 2026-12-28, không cấm công cụ tự động đọc giá cho cá nhân.
+SHOP = {"fptshop.com.vn": "FPT Shop", "tiki.vn": "Tiki", "hoanghamobile.com": "Hoàng Hà Mobile",
+        "dienmayxanh.com": "Điện Máy Xanh", "hasaki.vn": "Hasaki"}
+TRANG_CHO_PHEP = {"vexere.com", *SHOP}
 TU_CHOI = {
     "shopee.vn": "Điều khoản Shopee mục 3.1 cấm robot và công cụ tự động thu thập nội dung. "
                  "Hãy thêm bằng loại shopee (API Affiliate) hoặc thu_cong.",
@@ -230,26 +233,41 @@ class _DocLD(HTMLParser):
             self.khoi[-1] += data
 
 
-def doc_gia_ld(html):
-    """Giá VND thấp nhất trong các khối Product của trang."""
+def _san_pham_ld(html):
+    """Các sản phẩm có giá VND trong trang: (tên, giá thấp nhất, còn hàng). Còn hàng là None nếu trang không ghi."""
     p = _DocLD()
     p.feed(html)
-    gia = []
+    kq = []
     for khoi in p.khoi:
         try:
             d = json.loads(khoi)
         except ValueError:
             continue
-        for x in d if isinstance(d, list) else [d]:
-            if not isinstance(x, dict) or x.get("@type") != "Product":
+        cho = d if isinstance(d, list) else [d]
+        for x in cho:
+            if not isinstance(x, dict):
+                continue
+            if isinstance(x.get("@graph"), list):
+                cho.extend(x["@graph"])
+            loai = x.get("@type")
+            if "Product" not in (loai if isinstance(loai, list) else [loai]):
                 continue
             offers = x.get("offers") or []
-            for o in offers if isinstance(offers, list) else [offers]:
-                if o.get("priceCurrency") == "VND":
-                    gia.append(_so_duong(o.get("lowPrice", o.get("price"))))
-    if not gia:
+            offers = [o for o in (offers if isinstance(offers, list) else [offers])
+                      if isinstance(o, dict) and o.get("priceCurrency") == "VND"]
+            if offers:
+                kho = [str(o["availability"]).rsplit("/", 1)[-1] for o in offers if o.get("availability")]
+                kq.append((str(x.get("name") or "").strip()[:200],
+                           min(_so_duong(o.get("lowPrice", o.get("price"))) for o in offers),
+                           any(k not in ("OutOfStock", "SoldOut", "Discontinued") for k in kho) if kho else None))
+    if not kq:
         raise LoiNguon("Trang không còn công bố giá theo mẫu cũ, cần xem lại")
-    return min(gia)
+    return kq
+
+
+def doc_gia_ld(html):
+    """Giá VND thấp nhất trong các khối Product của trang."""
+    return min(gia for _ten, gia, _con in _san_pham_ld(html))
 
 
 def lay_trang(muc):
@@ -264,6 +282,13 @@ def lay_trang(muc):
     kiem_tra_trang(cuoi)
     if any(d in html.lower() for d in DAU_HIEU_CHAN) and "application/ld+json" not in html:
         raise LoiNguon("Trang yêu cầu xác minh người dùng nên công cụ dừng lại")
+    if mien in SHOP:
+        # Trang shop có thể kèm sản phẩm gợi ý, nên chỉ lấy sản phẩm đầu tiên.
+        ten, gia, con_hang = _san_pham_ld(html)[0]
+        if gia < 1000:
+            raise LoiNguon("Giá trên trang không hợp lệ: %d" % gia)
+        return {"gia": gia, "link": url, "ten": ten, "con_hang": con_hang,
+                "ghi_chu": "Shop đang ghi hết hàng" if con_hang is False else "Chưa gồm voucher và phí ship"}
     return {"gia": doc_gia_ld(html), "link": url,
             "ghi_chu": "Giá thấp nhất trang công bố cho cả tuyến, không theo ngày cụ thể"}
 

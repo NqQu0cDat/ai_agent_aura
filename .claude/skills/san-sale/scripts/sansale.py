@@ -316,6 +316,19 @@ def lenh_lich_su(a):
         print("%s  %s  (%s)" % (gio_vn(r["luc"]), tien(r["gia"]), r["nguon"]))
 
 
+def lenh_xem(a):
+    """Đọc giá ngay ở vài trang shop, không lưu gì. In JSON theo đúng thứ tự link."""
+    kq = []
+    for link in a.link:
+        try:
+            if ng.kiem_tra_trang(link) not in ng.SHOP:
+                raise ng.LoiNguon("Lệnh này chỉ dành cho trang sản phẩm của shop")
+            kq.append(ng.lay_trang({"link": link}))
+        except ng.LoiNguon as e:
+            kq.append({"loi": str(e)})
+    print(json.dumps(kq, ensure_ascii=False))
+
+
 def lenh_nguon(a):
     for ten, khoa in (("Vé máy bay (Aviasales)", ["TRAVELPAYOUTS_TOKEN"]),
                       ("Shopee (Affiliate API)", ["SHOPEE_AFF_APP_ID", "SHOPEE_AFF_SECRET"])):
@@ -362,6 +375,12 @@ def tao_lenh():
     c = s.add_parser("xoa", help="bỏ theo dõi")
     c.add_argument("id")
     c.set_defaults(f=lenh_xoa)
+    c = s.add_parser("xem", help="đọc giá ngay ở trang shop, không lưu")
+    c.add_argument("link", nargs="+")
+    c.set_defaults(f=lenh_xem)
+    c = s.add_parser("tien", help="đọc một số tiền, ví dụ 1tr2, in ra số đồng")
+    c.add_argument("gia", type=doc_tien)
+    c.set_defaults(f=lambda a: print(a.gia))
     s.add_parser("ds", help="xem danh sách").set_defaults(f=lenh_ds)
     c = s.add_parser("lich-su", help="xem lịch sử giá")
     c.add_argument("id")

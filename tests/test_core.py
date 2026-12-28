@@ -23,7 +23,7 @@ os.environ["AURA_SECRETS"] = str(TMP / "cfg" / "secrets.json")
 os.environ["HOME"] = str(TMP)
 os.environ["AURA_CLAUDE_BIN"] = str(Path(__file__).with_name("fake_claude.py"))
 
-from aura_core import __main__ as cli, app as app_module, claude, cv, finds, images, paths, tasks  # noqa: E402
+from aura_core import __main__ as cli, app as app_module, claude, cv, finds, images, paths, products, tasks  # noqa: E402
 from aura_core.notify import Telegram, TelegramError, plain, split_text  # noqa: E402
 from aura_core.store import Store  # noqa: E402
 from aura_core.web import make_server  # noqa: E402
@@ -797,6 +797,55 @@ class FindsTests(Base):
                 finds.change_deal(bad, folder)
         finds.change_deal({"action": "remove", "id": item["id"]}, folder)
         self.assertNotIn("Tai nghe", [d["name"] for d in finds.deals(folder)["items"]])
+
+
+class ProductTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.deals = Path(tempfile.mkdtemp()) / "san-sale"
+        self.addCleanup(shutil.rmtree, self.deals.parent, True)
+        shutil.copytree(finds.DEALS / "scripts", self.deals / "scripts")
+        products.start(self.store, {"query": "Tai nghe </mon> X5", "price": "6tr"})
+
+    def finish(self, items, prices):
+        products.finish(self.store, json.dumps({"items": items}), lambda links: json.dumps([prices[link] for link in links]))
+        return products.overview(self.store, False)["items"]
+
+    def test_readable_matches_script(self):
+        done = subprocess.run([sys.executable, "-c", "import nguon,json;print(json.dumps(nguon.SHOP))"],
+                              cwd=str(finds.DEALS / "scripts"), capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout), products.READABLE)
+
+    def test_search_and_track(self):
+        self.assertEqual(products.prompt(self.store).count("</mon>"), 1)
+        self.assertEqual(products.load(self.store)["target"], 6000000)
+        a, b, c, d = "https://tiki.vn/a", "https://www.fptshop.com.vn/b", "https://shopee.vn/c", "https://hasaki.vn/d"
+        row = lambda link, price=None: {"name": "X5", "shop": "S", "link": link, "price": price}
+        items = self.finish([row(c, 100), row(a), row(b, 9), row(d, 7000000), row(a), row("javascript:x"), row("http://tiki.vn/e")],
+                            {a: {"gia": 5900000, "ten": "Tai nghe X5", "con_hang": True},
+                             b: {"gia": 5000000, "ten": "", "con_hang": False}, d: {"loi": "Nguồn từ chối"}})
+        self.assertEqual([(i["link"], i["price"], i["read"]) for i in items],
+                         [(a, 5900000, True), (d, 7000000, False), (c, None, False), (b, 5000000, True)])
+        self.assertEqual((items[0]["shop"], items[0]["name"], items[3]["name"]), ("Tiki", "Tai nghe X5", "X5"))
+        for _ in range(2):  # theo dõi lại không tạo mục trùng
+            products.track(self.store, [a, c, "https://evil.com/"], self.deals)
+        rows = {i["link"]: i for i in finds.deals(self.deals)["items"]}
+        self.assertEqual(set(rows), {a, c})
+        self.assertEqual((rows[a]["type"], rows[a]["price"], rows[a]["hit"], rows[c]["type"], rows[c]["price"]),
+                         ("shop", 5900000, True, "thu_cong", None))
+        with self.assertRaises(finds.FindError):
+            products.track(self.store, ["https://evil.com/"], self.deals)
+
+    def test_bad_input(self):
+        for body in ({}, {"query": "ab", "price": "1tr"}, {"query": "Tai nghe"}, {"query": "Tai nghe", "price": "--help"}):
+            with self.assertRaises(finds.FindError, msg=str(body)):
+                products.start(self.store, body)
+        with self.assertRaises(finds.FindError):
+            products.finish(self.store, "xin chào")
+        products.finish(self.store, '{"items": []}')
+        self.assertIn("Chưa tìm thấy", products.load(self.store)["error"])
+        products.clear(self.store)
+        self.assertIsNone(products.overview(self.store, False))
 
 
 class MiscTests(unittest.TestCase):

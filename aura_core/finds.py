@@ -266,7 +266,7 @@ def deals(folder=DEALS):
         usual = int(statistics.median(before)) if before else None
         day = w.get("ngay")
         items.append({
-            "id": w["id"], "type": w["loai"], "name": w.get("ten", w["id"]), "target": w.get("muc_tieu"),
+            "id": w["id"], "type": "shop" if w["loai"] == "trang" and "vexere.com/" not in str(w.get("link")) else w["loai"], "name": w.get("ten", w["id"]), "target": w.get("muc_tieu"),
             "link": _link(w.get("link")), "sample": bool(w.get("mau")), "off": bool(w.get("tat")), "day": day,
             "expired": bool(day) and day < date.today().isoformat()[:len(day)],
             "price": price, "at": rows[-1][0] if rows else None, "note": rows[-1][2] if rows else "",
@@ -298,9 +298,14 @@ def change_deal(body, folder=DEALS):
             raise FindError("Giá không hợp lệ.")
     else:
         raise FindError("Yêu cầu không hợp lệ.")
+    run_deal(argv, folder)
+
+
+def run_deal(argv, folder=DEALS, timeout=30):
+    """Chạy script săn giá, trả về phần nó in ra."""
     env = {k: os.environ[k] for k in ("HOME", "PATH", "TMPDIR", "LANG") if k in os.environ}
     try:
-        done = subprocess.run([sys.executable, str(folder / "scripts" / "sansale.py"), *argv], cwd=str(ROOT), timeout=30,
+        done = subprocess.run([sys.executable, str(folder / "scripts" / "sansale.py"), *argv], cwd=str(ROOT), timeout=timeout,
                               stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
                               env={**env, "PYTHONIOENCODING": "utf-8", "SANSALE_DATA": str(folder / "du-lieu")})
     except (OSError, subprocess.TimeoutExpired):
@@ -308,3 +313,4 @@ def change_deal(body, folder=DEALS):
     if done.returncode:
         last = (done.stderr.strip().splitlines() or ["Không lưu được."])[-1]
         raise FindError(re.sub(r"^.*?error: (argument [^:]+: )?", "", last)[:300])
+    return done.stdout

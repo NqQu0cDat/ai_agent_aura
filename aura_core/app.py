@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
-from . import cv, finds
+from . import cv, finds, products
 from . import images as image_files
 from . import tasks as task_module
 from .claude import (MODELS, Cancelled, ClaudeError, ClaudeRunner, SessionMissing, Turn, clean_env, find_claude, find_model,
@@ -52,6 +52,7 @@ class App:
         self.turns = []  # các lượt đang chờ hoặc đang chạy
         self.turns_lock = threading.Lock()
         self.running = set()
+        self.product_busy = False
         self.cv_busy = set()  # các bản CV đang được phân tích
         self.running_lock = threading.Lock()
         self.pending = Counter()  # số câu đang chờ trả lời của từng hội thoại
@@ -359,6 +360,29 @@ class App:
 
         self.task_jobs.put(job)
         return key
+
+    def search_products(self, body):
+        """Tìm sản phẩm ở làn việc nền; mỗi lúc một lần tìm."""
+        with self.running_lock:
+            if self.product_busy:
+                raise finds.FindError("Aura đang tìm món trước, bạn đợi một chút.")
+            products.start(self.store, body)
+            self.product_busy = True
+
+        def job():
+            try:
+                answer, _ = self.runner.run(products.prompt(self.store), kind="manual", tools=["WebSearch"], json_schema=products.SCHEMA)
+                products.finish(self.store, answer)
+            except (ClaudeError, finds.FindError) as e:
+                products.set_error(self.store, str(e))
+            except Exception:
+                log.exception("Lỗi khi tìm sản phẩm")
+                products.set_error(self.store, "Chưa tìm được, hãy thử lại.")
+            finally:
+                with self.running_lock:
+                    self.product_busy = False
+
+        self.task_jobs.put(job)
 
     # Tác vụ
     def start_task(self, task, manual=False):

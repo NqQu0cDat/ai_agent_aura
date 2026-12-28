@@ -117,6 +117,23 @@ class TestLuong(Co):
             with self.assertRaisesRegex(ng.LoiNguon, "xác minh"):
                 ng.lay_trang({"link": TUYEN})
 
+    def test_trang_shop(self):
+        def trang(gia, kho, dau=""):
+            d = {"@graph": [{"@type": "Organization"}, {"@type": ["Product"], "name": "Tai nghe", "offers": {
+                "price": gia, "priceCurrency": "VND", "availability": "https://schema.org/" + kho}},
+                {"@type": "Product", "name": "Gợi ý", "offers": {"price": 5000, "priceCurrency": "VND"}}]}
+            return lambda u, *a: (u, "" if u.endswith("robots.txt") else
+                                  dau + '<script type="application/ld+json">%s</script>' % json.dumps(d))
+        muc = {"link": "https://tiki.vn/a.html"}
+        with mock.patch.object(ng, "_goi", side_effect=trang("7599000", "InStock", "challenge-platform")):
+            kq = ng.lay_trang(muc)
+            self.assertEqual((kq["gia"], kq["ten"], kq["con_hang"]), (7599000, "Tai nghe", True))
+        with mock.patch.object(ng, "_goi", side_effect=trang(7599000, "OutOfStock")):
+            self.assertIn("hết hàng", ng.lay_trang(muc)["ghi_chu"])
+        with mock.patch.object(ng, "_goi", side_effect=trang("7.599", "InStock")):
+            with self.assertRaises(ng.LoiNguon):
+                ng.lay_trang(muc)
+
     def test_chuyen_huong_ra_ngoai(self):
         with mock.patch.object(ng, "_goi", side_effect=lambda u, *a: ("https://evil.com/", "")):
             with self.assertRaises(ng.LoiNguon):

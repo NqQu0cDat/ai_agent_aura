@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import cv, finds, images
+from . import cv, finds, images, products
 from . import tasks as task_module
 from .app import MAX_TEXT, TOO_LONG
 
@@ -58,7 +58,7 @@ def make_server(app, port):
             if url.path == "/api/cv":
                 return self._send(200, cv.overview(app.store, app.cv_busy))
             if url.path == "/api/finds":
-                return self._send(200, {"jobs": finds.jobs(app.store), "apps": finds.applications(app.store), "cvs": cv.by_job(app.store), "deals": finds.deals()})
+                return self._send(200, {"jobs": finds.jobs(app.store), "apps": finds.applications(app.store), "cvs": cv.by_job(app.store), "deals": {**finds.deals(), "search": products.overview(app.store, app.product_busy)}})
             if url.path == "/api/state":
                 try:
                     after = int(query.get("after", 0))
@@ -96,7 +96,7 @@ def make_server(app, port):
                 return self._send(400, {"error": "body"})
             if conversation is not None and not app.store.conversation(conversation):
                 return self._send(404, {"error": "conversation"})
-            if self.path in ("/api/job", "/api/apply", "/api/deal", "/api/sites"):
+            if self.path in ("/api/job", "/api/apply", "/api/deal", "/api/product", "/api/sites"):
                 try:
                     if self.path == "/api/job":
                         finds.mark_job(app.store, text, body.get("mark"))
@@ -104,6 +104,13 @@ def make_server(app, port):
                         finds.change_application(app.store, body)
                     elif self.path == "/api/sites":
                         finds.choose_sites(body.get("sites"))
+                    elif self.path == "/api/product":
+                        if body.get("action") == "search":
+                            app.search_products(body)
+                        elif body.get("action") == "track":
+                            products.track(app.store, body.get("links"))
+                        elif not app.product_busy:
+                            products.clear(app.store)
                     else:
                         finds.change_deal(body)
                 except finds.FindError as e:
